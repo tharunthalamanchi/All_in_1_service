@@ -2,6 +2,11 @@ const mongoose = require('mongoose');
 
 const workerSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  // KYC / Identity fields
+  aadhaarName: { type: String, required: true, trim: true }, // Name as per Aadhaar card
+  panNumber: { type: String, required: true, uppercase: true, trim: true }, // PAN card number
+  termsAccepted: { type: Boolean, default: false, required: true }, // T&C acceptance
+  termsAcceptedAt: { type: Date }, // Timestamp when T&C was accepted
   profession: {
     type: String,
     enum: ['Plumber', 'Electrician', 'Welder', 'Carpenter', 'Painter', 'Cleaner', 'AC Technician', 'Mason', 'Gardener'],

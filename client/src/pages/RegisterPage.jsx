@@ -82,7 +82,18 @@ const RegisterPage = () => {
 
               {formData.role === 'worker' && (
                 <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="space-y-5 border-t border-gray-100 pt-5 mt-2">
-                  <h3 className="font-bold text-gray-900">Worker Details</h3>
+                  <div className="bg-secondary-50 border-2 border-secondary-200 rounded-2xl p-5">
+                    <p className="font-bold text-secondary-800 mb-1">🔧 Registering as a Worker?</p>
+                    <p className="text-sm text-secondary-700 mb-3">
+                      Workers require additional KYC verification (Aadhaar &amp; PAN) and must accept our Terms &amp; Conditions.
+                      Please use the dedicated Worker Registration form for the full process.
+                    </p>
+                    <Link to="/worker-register" className="inline-flex items-center gap-2 px-5 py-2.5 bg-secondary-600 hover:bg-secondary-700 text-white rounded-xl font-bold text-sm transition-all shadow-md shadow-secondary-600/30 active:scale-[0.98]">
+                      Go to Worker Registration →
+                    </Link>
+                  </div>
+
+                  <h3 className="font-bold text-gray-900">Worker Details (Quick)</h3>
                   
                   <div>
                     <label className="block text-sm font-bold text-gray-700 mb-2">Profession</label>
