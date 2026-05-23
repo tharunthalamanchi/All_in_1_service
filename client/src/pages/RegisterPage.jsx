@@ -1,16 +1,110 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Mail, Lock, Phone, Wrench, ArrowRight, Briefcase, IndianRupee } from 'lucide-react';
+import axios from 'axios';
+import { User, Mail, Lock, Phone, Wrench, ArrowRight, Briefcase, IndianRupee, MapPin } from 'lucide-react';
 
 const RegisterPage = () => {
-  const [formData, setFormData] = useState({ name: '', email: '', phone: '', password: '', role: 'user', profession: 'Plumber', hourlyRate: '' });
+  const [formData, setFormData] = useState({ 
+    name: '', 
+    email: '', 
+    phone: '', 
+    password: '', 
+    role: 'user', 
+    profession: 'Plumber', 
+    hourlyRate: '' 
+  });
+  const [address, setAddress] = useState('');
+  const [coords, setCoords] = useState({ lat: null, lng: null });
+  const [isLocating, setIsLocating] = useState(false);
+
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  
   const navigate = useNavigate();
 
-  const handleRegister = (e) => {
+  const getPasswordStrength = (pass) => {
+    let score = 0;
+    const checks = {
+      length: pass.length >= 8,
+      upper: /[A-Z]/.test(pass),
+      lower: /[a-z]/.test(pass),
+      number: /[0-9]/.test(pass),
+      special: /[@$!%*?&]/.test(pass)
+    };
+
+    if (checks.length) score++;
+    if (checks.upper) score++;
+    if (checks.lower) score++;
+    if (checks.number) score++;
+    if (checks.special) score++;
+
+    return { score, checks };
+  };
+
+  const handleGetLocation = () => {
+    if (!navigator.geolocation) {
+      alert('Geolocation is not supported by your browser.');
+      return;
+    }
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        setCoords({ lat: latitude, lng: longitude });
+
+        try {
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`
+          );
+          const data = await response.json();
+          if (data && data.display_name) {
+            setAddress(data.display_name);
+          } else {
+            setAddress(`Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`);
+          }
+        } catch (err) {
+          console.error(err);
+          setAddress(`Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`);
+        } finally {
+          setIsLocating(false);
+        }
+      },
+      (err) => {
+        console.error(err);
+        alert(`Location access denied or failed: ${err.message}`);
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const handleRegister = async (e) => {
     e.preventDefault();
-    alert('Account created successfully!');
-    navigate('/login');
+    setError('');
+
+    // Ensure strong password
+    const strength = getPasswordStrength(formData.password);
+    if (strength.score < 5) {
+      setError('Please create a strong password meeting all criteria.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await axios.post('/api/auth/register', {
+        ...formData,
+        address: formData.role === 'user' ? address : undefined,
+        lat: formData.role === 'user' ? coords.lat : undefined,
+        lng: formData.role === 'user' ? coords.lng : undefined
+      });
+      setLoading(false);
+      alert('Account created successfully! Please sign in.');
+      navigate('/login');
+    } catch (err) {
+      setLoading(false);
+      setError(err.response?.data?.message || 'Registration failed. Please try again.');
+    }
   };
 
   return (
@@ -51,7 +145,7 @@ const RegisterPage = () => {
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-2">Full Name</label>
                 <div className="relative">
-                  <input type="text" required onChange={(e) => setFormData({...formData, name: e.target.value})} className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all" placeholder="John Doe" />
+                  <input type="text" required onChange={(e) => setFormData({...formData, name: e.target.value})} className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all text-sm font-medium" placeholder="John Doe" />
                   <User className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
                 </div>
               </div>
@@ -59,15 +153,48 @@ const RegisterPage = () => {
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-2">Email Address</label>
                 <div className="relative">
-                  <input type="email" required onChange={(e) => setFormData({...formData, email: e.target.value})} className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all" placeholder="you@example.com" />
+                  <input type="email" required onChange={(e) => setFormData({...formData, email: e.target.value})} className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all text-sm font-medium" placeholder="you@example.com" />
                   <Mail className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
                 </div>
               </div>
 
+              {formData.role === 'user' && (
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="block text-sm font-bold text-gray-700">Full Address</label>
+                    <button
+                      type="button"
+                      disabled={isLocating}
+                      onClick={handleGetLocation}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-600 hover:text-primary-700 bg-primary-50 hover:bg-primary-100/85 px-3 py-1.5 rounded-full transition-colors active:scale-95 cursor-pointer disabled:opacity-60"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      {isLocating ? 'Locating...' : 'Use Current Location'}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <textarea 
+                      required 
+                      rows="2"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      className="w-full pl-4 pr-4 py-3 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all resize-none font-medium text-sm" 
+                      placeholder="Enter your complete home address..." 
+                    />
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-2">Phone Number</label>
                 <div className="relative">
-                  <input type="tel" required onChange={(e) => setFormData({...formData, phone: e.target.value})} className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all" placeholder="9876543210" />
+                  <input 
+                    type="tel" 
+                    required 
+                    onChange={(e) => setFormData({...formData, phone: e.target.value})} 
+                    className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all text-sm font-medium" 
+                    placeholder="9876543215" 
+                  />
                   <Phone className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
                 </div>
               </div>
@@ -75,9 +202,48 @@ const RegisterPage = () => {
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-2">Password</label>
                 <div className="relative">
-                  <input type="password" required onChange={(e) => setFormData({...formData, password: e.target.value})} className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all" placeholder="••••••••" />
+                  <input 
+                    type="password" 
+                    required 
+                    onChange={(e) => setFormData({...formData, password: e.target.value})} 
+                    className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all text-sm font-medium" 
+                    placeholder="••••••••" 
+                  />
                   <Lock className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
                 </div>
+                {formData.password && (
+                  <div className="mt-3 space-y-3">
+                    <div className="flex gap-1.5 h-1.5 rounded-full overflow-hidden">
+                      {[1, 2, 3, 4, 5].map((level) => {
+                        const score = getPasswordStrength(formData.password).score;
+                        let barColor = 'bg-gray-200';
+                        if (level <= score) {
+                          if (score <= 1) barColor = 'bg-red-500';
+                          else if (score <= 3) barColor = 'bg-amber-500';
+                          else barColor = 'bg-emerald-500';
+                        }
+                        return <div key={level} className={`flex-1 rounded-full transition-all duration-300 ${barColor}`} />;
+                      })}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-[10px] font-semibold text-gray-500">
+                      <div className={`flex items-center gap-1.5 ${getPasswordStrength(formData.password).checks.length ? 'text-emerald-600' : ''}`}>
+                        <span>{getPasswordStrength(formData.password).checks.length ? '✅' : '❌'}</span> Min 8 chars
+                      </div>
+                      <div className={`flex items-center gap-1.5 ${getPasswordStrength(formData.password).checks.upper ? 'text-emerald-600' : ''}`}>
+                        <span>{getPasswordStrength(formData.password).checks.upper ? '✅' : '❌'}</span> Uppercase
+                      </div>
+                      <div className={`flex items-center gap-1.5 ${getPasswordStrength(formData.password).checks.lower ? 'text-emerald-600' : ''}`}>
+                        <span>{getPasswordStrength(formData.password).checks.lower ? '✅' : '❌'}</span> Lowercase
+                      </div>
+                      <div className={`flex items-center gap-1.5 ${getPasswordStrength(formData.password).checks.number ? 'text-emerald-600' : ''}`}>
+                        <span>{getPasswordStrength(formData.password).checks.number ? '✅' : '❌'}</span> Number
+                      </div>
+                      <div className={`flex items-center gap-1.5 ${getPasswordStrength(formData.password).checks.special ? 'text-emerald-600' : ''}`}>
+                        <span>{getPasswordStrength(formData.password).checks.special ? '✅' : '❌'}</span> Special char
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {formData.role === 'worker' && (
@@ -110,15 +276,30 @@ const RegisterPage = () => {
                   <div>
                     <label className="block text-sm font-bold text-gray-700 mb-2">Hourly Rate (₹)</label>
                     <div className="relative">
-                      <input type="number" min="100" required onChange={(e) => setFormData({...formData, hourlyRate: e.target.value})} className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all" placeholder="400" />
+                      <input type="number" min="100" required onChange={(e) => setFormData({...formData, hourlyRate: e.target.value})} className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none transition-all text-sm font-medium" placeholder="400" />
                       <IndianRupee className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
                     </div>
                   </div>
                 </motion.div>
               )}
 
-              <button type="submit" className="w-full mt-2 py-4 bg-gray-900 hover:bg-gray-800 text-white rounded-2xl font-bold text-lg flex items-center justify-center gap-2 transition-colors shadow-lg shadow-gray-900/20 active:scale-[0.98]">
-                Create Account <ArrowRight className="w-5 h-5" />
+              {error && (
+                <motion.div 
+                  initial={{ opacity: 0 }} 
+                  animate={{ opacity: 1 }}
+                  className="p-4 bg-red-50 border border-red-200 text-red-700 text-sm font-semibold rounded-2xl flex items-center gap-2"
+                >
+                  <span>⚠️</span>
+                  <span>{error}</span>
+                </motion.div>
+              )}
+
+              <button 
+                type="submit" 
+                disabled={loading || getPasswordStrength(formData.password).score < 5}
+                className="w-full mt-2 py-4 bg-gray-900 hover:bg-gray-800 text-white rounded-2xl font-bold text-lg flex items-center justify-center gap-2 transition-colors shadow-lg shadow-gray-900/20 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+              >
+                {loading ? 'Creating Account...' : 'Create Account'} <ArrowRight className="w-5 h-5" />
               </button>
             </form>
 
@@ -133,3 +314,4 @@ const RegisterPage = () => {
 };
 
 export default RegisterPage;
+

@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const Worker = require('../models/Worker');
+const OtpVerification = require('../models/OtpVerification');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { generateToken, generateRefreshToken } = require('../utils/generateToken');
@@ -9,10 +10,18 @@ const { generateToken, generateRefreshToken } = require('../utils/generateToken'
 // @access  Public
 const registerUser = async (req, res) => {
   try {
-    const { name, email, phone, password, role } = req.body;
+    const { name, email, phone, password, role, address, lat, lng } = req.body;
 
     if (!name || !email || !phone || !password) {
       return res.status(400).json({ message: 'Please add all required fields' });
+    }
+
+    // Password strength check
+    const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    if (!strongPasswordRegex.test(password)) {
+      return res.status(400).json({ 
+        message: 'Password must be at least 8 characters long, contain at least one uppercase letter, one lowercase letter, one number, and one special character.' 
+      });
     }
 
     // Check if user exists
@@ -32,7 +41,8 @@ const registerUser = async (req, res) => {
       email,
       phone,
       password: hashedPassword,
-      role: role || 'user'
+      role: role || 'user',
+      addresses: address ? [{ label: 'Home', street: address, lat: Number(lat) || 0, lng: Number(lng) || 0 }] : []
     });
 
     if (user) {
@@ -141,16 +151,66 @@ const refreshToken = async (req, res) => {
 // @route   POST /api/auth/send-otp
 // @access  Public
 const sendOtp = async (req, res) => {
-  // Placeholder logic for Twilio integration
-  res.status(200).json({ message: 'OTP sent successfully (placeholder)' });
+  try {
+    const { phone } = req.body;
+    if (!phone) {
+      return res.status(400).json({ message: 'Please provide a phone number' });
+    }
+
+    // Generate a 6-digit random code
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // Upsert the OTP record
+    await OtpVerification.findOneAndUpdate(
+      { phone },
+      { otp, isVerified: false, createdAt: new Date() },
+      { upsert: true, new: true }
+    );
+
+    console.log(`[QuickFix OTP Service] Generated OTP for ${phone}: ${otp}`);
+
+    // In a real application, we would call an SMS gateway (e.g., Twilio).
+    // For local evaluation, we send it back in the response body so the UI can capture and display it.
+    res.status(200).json({
+      success: true,
+      message: 'OTP sent successfully',
+      otp // Returning OTP for simulation in the demo client!
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
 };
 
 // @desc    Verify OTP
 // @route   POST /api/auth/verify-otp
 // @access  Public
 const verifyOtp = async (req, res) => {
-  // Placeholder logic for Twilio integration
-  res.status(200).json({ message: 'OTP verified successfully (placeholder)' });
+  try {
+    const { phone, otp } = req.body;
+    if (!phone || !otp) {
+      return res.status(400).json({ message: 'Please provide phone and OTP' });
+    }
+
+    const record = await OtpVerification.findOne({ phone });
+    if (!record) {
+      return res.status(400).json({ message: 'No OTP found or expired for this phone number' });
+    }
+
+    if (record.otp !== otp) {
+      return res.status(400).json({ message: 'Incorrect OTP. Please try again.' });
+    }
+
+    // Update record to verified
+    record.isVerified = true;
+    await record.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Mobile number verified successfully!'
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
 };
 
 // @desc    Register a new Worker (creates User + Worker profile)
@@ -167,12 +227,22 @@ const registerWorker = async (req, res) => {
       password,
       profession,
       hourlyRate,
-      termsAccepted
+      termsAccepted,
+      aadhaarPhoto,
+      panPhoto
     } = req.body;
 
     // Validate all required fields
     if (!name || !aadhaarName || !panNumber || !email || !phone || !password || !profession || !hourlyRate) {
       return res.status(400).json({ message: 'Please fill in all required fields' });
+    }
+
+    // Password strength check
+    const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    if (!strongPasswordRegex.test(password)) {
+      return res.status(400).json({ 
+        message: 'Password must be at least 8 characters long, contain at least one uppercase letter, one lowercase letter, one number, and one special character.' 
+      });
     }
 
     if (!termsAccepted) {
@@ -214,7 +284,7 @@ const registerWorker = async (req, res) => {
       return res.status(400).json({ message: 'Invalid worker data' });
     }
 
-    // Create linked Worker profile
+    // Create linked Worker profile with uploaded photos
     const worker = await Worker.create({
       user: user._id,
       aadhaarName: aadhaarName.trim(),
@@ -222,7 +292,9 @@ const registerWorker = async (req, res) => {
       profession,
       hourlyRate: Number(hourlyRate),
       termsAccepted: true,
-      termsAcceptedAt: new Date()
+      termsAcceptedAt: new Date(),
+      aadhaarPhoto: aadhaarPhoto || '',
+      panPhoto: panPhoto || ''
     });
 
     // Generate tokens
@@ -249,6 +321,146 @@ const registerWorker = async (req, res) => {
   }
 };
 
+// @desc    Update profile (Customer or Worker)
+// @route   PUT /api/auth/update-profile
+// @access  Private
+const updateProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const { name, phone, address, lat, lng, profession, hourlyRate, avatar } = req.body;
+    
+    // Track update history on User
+    const userUpdates = [];
+    const fieldsToTrack = { name, phone };
+    
+    for (const [key, value] of Object.entries(fieldsToTrack)) {
+      if (value !== undefined && value !== user[key]) {
+        userUpdates.push({
+          field: key,
+          oldValue: String(user[key] || ''),
+          newValue: String(value),
+          updatedAt: new Date()
+        });
+        user[key] = value;
+      }
+    }
+
+    if (avatar !== undefined && avatar !== user.avatar) {
+      userUpdates.push({
+        field: 'avatar',
+        oldValue: user.avatar ? 'Chosen profile picture' : 'Default avatar',
+        newValue: 'Updated profile picture',
+        updatedAt: new Date()
+      });
+      user.avatar = avatar;
+    }
+
+    // Address updates
+    if (address !== undefined) {
+      const oldAddress = user.addresses && user.addresses.length > 0 ? user.addresses[0].street : '';
+      if (address !== oldAddress) {
+        userUpdates.push({
+          field: 'address',
+          oldValue: oldAddress,
+          newValue: address,
+          updatedAt: new Date()
+        });
+        user.addresses = [{
+          label: 'Home',
+          street: address,
+          lat: Number(lat) || (user.addresses?.[0]?.lat) || 0,
+          lng: Number(lng) || (user.addresses?.[0]?.lng) || 0
+        }];
+      }
+    }
+
+    if (userUpdates.length > 0) {
+      user.updateHistory.push(...userUpdates);
+    }
+    await user.save();
+
+    let workerDetails = null;
+
+    if (user.role === 'worker') {
+      const worker = await Worker.findOne({ user: user._id });
+      if (worker) {
+        const workerUpdates = [];
+        if (profession !== undefined && profession !== worker.profession) {
+          workerUpdates.push({
+            field: 'profession',
+            oldValue: worker.profession,
+            newValue: profession,
+            updatedAt: new Date()
+          });
+          worker.profession = profession;
+        }
+        if (hourlyRate !== undefined && Number(hourlyRate) !== worker.hourlyRate) {
+          workerUpdates.push({
+            field: 'hourlyRate',
+            oldValue: String(worker.hourlyRate),
+            newValue: String(hourlyRate),
+            updatedAt: new Date()
+          });
+          worker.hourlyRate = Number(hourlyRate);
+        }
+
+        if (workerUpdates.length > 0) {
+          worker.updateHistory.push(...workerUpdates);
+          await worker.save();
+        }
+        workerDetails = worker;
+      }
+    }
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully!',
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        avatar: user.avatar,
+        addresses: user.addresses,
+        updateHistory: user.updateHistory
+      },
+      worker: workerDetails
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Get user & worker profile details
+// @route   GET /api/auth/profile
+// @access  Private
+const getProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select('-password');
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
+    let workerDetails = null;
+    if (user.role === 'worker') {
+      workerDetails = await Worker.findOne({ user: user._id });
+    }
+    
+    res.json({
+      success: true,
+      user,
+      worker: workerDetails
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   registerUser,
   registerWorker,
@@ -256,6 +468,8 @@ module.exports = {
   logoutUser,
   refreshToken,
   sendOtp,
-  verifyOtp
+  verifyOtp,
+  updateProfile,
+  getProfile
 };
 

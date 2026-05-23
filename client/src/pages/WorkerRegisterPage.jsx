@@ -79,6 +79,8 @@ const WorkerRegisterPage = () => {
     profession: 'Plumber',
     hourlyRate: ''
   });
+  const [aadhaarPhoto, setAadhaarPhoto] = useState('');
+  const [panPhoto, setPanPhoto] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -88,6 +90,17 @@ const WorkerRegisterPage = () => {
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  const handleFileChange = (e, setPhoto) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPhoto(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleStep1 = (e) => {
@@ -109,6 +122,14 @@ const WorkerRegisterPage = () => {
     }
     if (formData.phone.length !== 10 || !/^\d+$/.test(formData.phone)) {
       setError('Phone number must be exactly 10 digits.');
+      return;
+    }
+    if (!aadhaarPhoto) {
+      setError('Please upload a photo of your Aadhaar card for KYC verification.');
+      return;
+    }
+    if (!panPhoto) {
+      setError('Please upload a photo of your PAN card for KYC verification.');
       return;
     }
 
@@ -134,7 +155,9 @@ const WorkerRegisterPage = () => {
         password: formData.password,
         profession: formData.profession,
         hourlyRate: Number(formData.hourlyRate),
-        termsAccepted: true
+        termsAccepted: true,
+        aadhaarPhoto,
+        panPhoto
       });
       localStorage.setItem('token', res.data.accessToken);
       localStorage.setItem('user', JSON.stringify(res.data));
@@ -253,6 +276,65 @@ const WorkerRegisterPage = () => {
                   <CreditCard className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
                 </div>
                 <p className="text-xs text-gray-400 mt-1 ml-1">Format: 5 letters + 4 digits + 1 letter (e.g. ABCDE1234F)</p>
+              </div>
+
+              {/* Identity Photos Upload */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-2">
+                    Aadhaar Card Photo
+                    <span className="ml-2 text-xs font-normal text-secondary-600 bg-secondary-50 px-2 py-0.5 rounded-full">Required</span>
+                  </label>
+                  <div className="relative group border-2 border-dashed border-gray-200 hover:border-secondary-500 rounded-2xl p-4 flex flex-col items-center justify-center bg-gray-50 hover:bg-white transition-all cursor-pointer overflow-hidden min-h-[140px]">
+                    {aadhaarPhoto ? (
+                      <div className="relative w-full h-full flex flex-col items-center justify-center">
+                        <img src={aadhaarPhoto} alt="Aadhaar Card Preview" className="max-h-[100px] object-contain rounded-lg shadow-sm mb-2" />
+                        <span className="text-xs font-bold text-green-600 flex items-center gap-1">✓ Uploaded successfully</span>
+                      </div>
+                    ) : (
+                      <>
+                        <FileText className="w-8 h-8 text-gray-400 group-hover:text-secondary-600 transition-colors mb-2" />
+                        <span className="text-xs font-bold text-gray-500 group-hover:text-secondary-600">Upload Aadhaar Photo</span>
+                        <span className="text-[10px] text-gray-400 mt-1">PNG, JPG up to 5MB</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      required={!aadhaarPhoto}
+                      onChange={(e) => handleFileChange(e, setAadhaarPhoto)}
+                      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-2">
+                    PAN Card Photo
+                    <span className="ml-2 text-xs font-normal text-secondary-600 bg-secondary-50 px-2 py-0.5 rounded-full">Required</span>
+                  </label>
+                  <div className="relative group border-2 border-dashed border-gray-200 hover:border-secondary-500 rounded-2xl p-4 flex flex-col items-center justify-center bg-gray-50 hover:bg-white transition-all cursor-pointer overflow-hidden min-h-[140px]">
+                    {panPhoto ? (
+                      <div className="relative w-full h-full flex flex-col items-center justify-center">
+                        <img src={panPhoto} alt="PAN Card Preview" className="max-h-[100px] object-contain rounded-lg shadow-sm mb-2" />
+                        <span className="text-xs font-bold text-green-600 flex items-center gap-1">✓ Uploaded successfully</span>
+                      </div>
+                    ) : (
+                      <>
+                        <FileText className="w-8 h-8 text-gray-400 group-hover:text-secondary-600 transition-colors mb-2" />
+                        <span className="text-xs font-bold text-gray-500 group-hover:text-secondary-600">Upload PAN Photo</span>
+                        <span className="text-[10px] text-gray-400 mt-1">PNG, JPG up to 5MB</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      required={!panPhoto}
+                      onChange={(e) => handleFileChange(e, setPanPhoto)}
+                      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Phone */}

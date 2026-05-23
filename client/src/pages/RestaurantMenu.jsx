@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ShoppingBag, Plus, Minus, ArrowRight } from 'lucide-react';
 
 const mockMenu = [
-  { _id: '1', name: 'Paneer Tikka', description: 'Grilled cottage cheese with spices', price: 250, isVeg: true, category: 'Starters' },
-  { _id: '2', name: 'Chicken Biryani', description: 'Aromatic rice with tender chicken', price: 350, isVeg: false, category: 'Main Course' },
-  { _id: '3', name: 'Dal Makhani', description: 'Creamy black lentils', price: 200, isVeg: true, category: 'Main Course' },
+  { _id: '60c72b2f9b1d8b2d88888881', name: 'Paneer Tikka', description: 'Grilled cottage cheese with spices', price: 250, isVeg: true, category: 'Starters' },
+  { _id: '60c72b2f9b1d8b2d88888882', name: 'Chicken Biryani', description: 'Aromatic rice with tender chicken', price: 350, isVeg: false, category: 'Main Course' },
+  { _id: '60c72b2f9b1d8b2d88888883', name: 'Dal Makhani', description: 'Creamy black lentils', price: 200, isVeg: true, category: 'Main Course' },
 ];
 
 const RestaurantMenu = () => {
@@ -20,6 +20,23 @@ const RestaurantMenu = () => {
     else delete updated[id];
     return updated;
   });
+
+  useEffect(() => {
+    const items = Object.keys(cart).map(id => {
+      const item = mockMenu.find(m => m._id === id);
+      return {
+        foodItem: id,
+        name: item.name,
+        qty: cart[id],
+        price: item.price
+      };
+    });
+    localStorage.setItem('cart', JSON.stringify({
+      cart,
+      restaurantId: restaurantId || '60c72b2f9b1d8b2d88888880',
+      items
+    }));
+  }, [cart, restaurantId]);
 
   const cartTotal = Object.keys(cart).reduce((total, id) => {
     const item = mockMenu.find(m => m._id === id);

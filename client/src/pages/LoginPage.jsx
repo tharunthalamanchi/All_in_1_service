@@ -1,18 +1,43 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { setCredentials } from '../redux/authSlice';
+import axios from 'axios';
 import { Mail, Lock, Wrench, ArrowRight } from 'lucide-react';
 
 const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    // Placeholder login logic
-    alert('Logged in successfully!');
-    navigate('/account');
+    setError('');
+    setLoading(true);
+    try {
+      const response = await axios.post('/api/auth/login', { email, password });
+      const { _id, name, email: userEmail, role, accessToken } = response.data;
+      
+      dispatch(setCredentials({
+        user: { _id, name, email: userEmail, role },
+        token: accessToken
+      }));
+      setLoading(false);
+      
+      // Navigate to correct dashboard based on role
+      if (role === 'worker') navigate('/worker');
+      else if (role === 'delivery') navigate('/delivery');
+      else if (role === 'admin') navigate('/admin');
+      else navigate('/account');
+    } catch (err) {
+      setLoading(false);
+      setError(err.response?.data?.message || 'Invalid email or password. Please try again.');
+    }
   };
 
   return (
@@ -37,6 +62,17 @@ const LoginPage = () => {
             <h1 className="text-3xl font-display font-extrabold mb-2 text-gray-900">Sign in to QuickFix</h1>
             <p className="text-gray-500 mb-8">Enter your details to proceed.</p>
 
+            {error && (
+              <motion.div 
+                initial={{ opacity: 0, y: -10 }} 
+                animate={{ opacity: 1, y: 0 }}
+                className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 text-sm font-semibold rounded-2xl flex items-center gap-2"
+              >
+                <span>⚠️</span>
+                <span>{error}</span>
+              </motion.div>
+            )}
+
             <form onSubmit={handleLogin} className="space-y-6">
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-2">Email Address</label>
@@ -45,8 +81,9 @@ const LoginPage = () => {
                     type="email" 
                     required 
                     value={email}
+                    disabled={loading}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all" 
+                    className="w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all disabled:opacity-60" 
                     placeholder="you@example.com" 
                   />
                   <Mail className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
@@ -63,16 +100,21 @@ const LoginPage = () => {
                     type="password" 
                     required 
                     value={password}
+                    disabled={loading}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all" 
+                    className="w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all disabled:opacity-60" 
                     placeholder="••••••••" 
                   />
                   <Lock className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
                 </div>
               </div>
 
-              <button type="submit" className="w-full py-4 bg-gray-900 hover:bg-gray-800 text-white rounded-2xl font-bold text-lg flex items-center justify-center gap-2 transition-colors shadow-lg shadow-gray-900/20 active:scale-[0.98]">
-                Sign In <ArrowRight className="w-5 h-5" />
+              <button 
+                type="submit" 
+                disabled={loading}
+                className="w-full py-4 bg-gray-900 hover:bg-gray-800 text-white rounded-2xl font-bold text-lg flex items-center justify-center gap-2 transition-colors shadow-lg shadow-gray-900/20 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+              >
+                {loading ? 'Signing In...' : 'Sign In'} <ArrowRight className="w-5 h-5" />
               </button>
             </form>
 

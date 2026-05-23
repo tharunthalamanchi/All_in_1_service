@@ -36,7 +36,15 @@ const workerSchema = new mongoose.Schema({
   completedJobs: { type: Number, default: 0 },
   earnings: { type: Number, default: 0 },
   isVerified: { type: Boolean, default: false },
-  isOnline: { type: Boolean, default: false }
+  isOnline: { type: Boolean, default: false },
+  aadhaarPhoto: { type: String, default: '' },
+  panPhoto: { type: String, default: '' },
+  updateHistory: [{
+    field: { type: String },
+    oldValue: { type: String },
+    newValue: { type: String },
+    updatedAt: { type: Date, default: Date.now }
+  }],
 }, { timestamps: true });
 
 module.exports = mongoose.model('Worker', workerSchema);

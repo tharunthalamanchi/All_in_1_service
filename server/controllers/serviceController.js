@@ -67,7 +67,7 @@ const createServiceBooking = async (req, res) => {
 const getUserBookings = async (req, res) => {
   try {
     const bookings = await ServiceBooking.find({ user: req.user._id })
-      .populate({ path: 'worker', populate: { path: 'user', select: 'name phone' } });
+      .populate({ path: 'worker', populate: { path: 'user', select: 'name phone avatar' } });
     res.json(bookings);
   } catch (error) {
     res.status(500).json({ message: error.message });

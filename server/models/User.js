@@ -21,6 +21,12 @@ const userSchema = new mongoose.Schema({
   isVerified: { type: Boolean, default: false },
   otp: { type: String },
   refreshToken: { type: String },
+  updateHistory: [{
+    field: { type: String },
+    oldValue: { type: String },
+    newValue: { type: String },
+    updatedAt: { type: Date, default: Date.now }
+  }],
 }, { timestamps: true });
 
 module.exports = mongoose.model('User', userSchema);

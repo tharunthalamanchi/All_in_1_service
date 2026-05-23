@@ -92,6 +92,7 @@ const getUserOrders = async (req, res) => {
   try {
     const orders = await FoodOrder.find({ user: req.user._id })
       .populate('restaurant', 'name image address')
+      .populate('items.foodItem', 'name')
       .sort({ createdAt: -1 });
     res.json(orders);
   } catch (error) {

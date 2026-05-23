@@ -51,17 +51,14 @@ const getRestaurantsAdmin = async (req, res) => {
   }
 };
 
-// @desc    Verify a worker
-// @route   PUT /api/admin/workers/:id/verify
-// @access  Private (Admin)
 const verifyWorker = async (req, res) => {
   try {
     const worker = await Worker.findById(req.params.id);
     if (!worker) return res.status(404).json({ message: 'Worker not found' });
     
-    worker.isVerified = true;
+    worker.isVerified = !worker.isVerified;
     await worker.save();
-    res.json({ message: 'Worker verified successfully', worker });
+    res.json({ message: `Worker ${worker.isVerified ? 'verified' : 'unverified'} successfully`, worker });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

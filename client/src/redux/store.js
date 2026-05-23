@@ -1,12 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-
-// Placeholder for auth reducer
-const authReducer = (state = { user: null }, action) => {
-  switch (action.type) {
-    default:
-      return state;
-  }
-};
+import authReducer from './authSlice';
 
 export const store = configureStore({
   reducer: {
