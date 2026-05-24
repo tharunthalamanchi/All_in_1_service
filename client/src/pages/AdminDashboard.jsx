@@ -35,6 +35,9 @@ const AdminDashboard = () => {
   const [liveTransactions, setLiveTransactions] = useState([]);
   const [workerUtilization, setWorkerUtilization] = useState([]);
   const [growthTimeline, setGrowthTimeline] = useState([]);
+  const [growthTimelineHour, setGrowthTimelineHour] = useState([]);
+  const [growthTimelineMin, setGrowthTimelineMin] = useState([]);
+  const [timeframe, setTimeframe] = useState('day'); // 'day', 'hour', 'min'
 
   // Seeding/simulation states
   const [simulating, setSimulating] = useState(null); // 'user', 'booking', 'order' or null
@@ -65,6 +68,8 @@ const AdminDashboard = () => {
       setLiveTransactions(statsRes.data.liveTransactions || []);
       setWorkerUtilization(statsRes.data.workerUtilization || []);
       setGrowthTimeline(statsRes.data.growthTimeline || []);
+      setGrowthTimelineHour(statsRes.data.growthTimelineHour || []);
+      setGrowthTimelineMin(statsRes.data.growthTimelineMin || []);
     } catch (err) {
       console.error('Error fetching admin live stats:', err);
       setError('Telemetry load failed. Safe dev offline fallback active.');
@@ -89,6 +94,28 @@ const AdminDashboard = () => {
           bookings: Math.floor(Math.cos(i / 4) * 4) + 8,
           orders: Math.floor(Math.sin(i / 2) * 8) + 14,
           revenue: Math.floor(Math.random() * 4000) + 6000
+        };
+      }));
+      setGrowthTimelineHour(Array.from({ length: 24 }, (_, i) => {
+        const d = new Date();
+        d.setHours(d.getHours() - (23 - i));
+        return {
+          label: `${String(d.getHours()).padStart(2, '0')}:00`,
+          users: Math.floor(Math.sin(i / 2.5) * 4) + 6,
+          bookings: Math.floor(Math.cos(i / 3) * 3) + 4,
+          orders: Math.floor(Math.sin(i / 1.5) * 5) + 8,
+          revenue: Math.floor(Math.random() * 2000) + 3000
+        };
+      }));
+      setGrowthTimelineMin(Array.from({ length: 60 }, (_, i) => {
+        const d = new Date();
+        d.setMinutes(d.getMinutes() - (59 - i));
+        return {
+          label: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+          users: Math.random() > 0.8 ? 1 : 0,
+          bookings: Math.random() > 0.9 ? 1 : 0,
+          orders: Math.random() > 0.75 ? 1 : 0,
+          revenue: Math.random() > 0.75 ? Math.floor(Math.random() * 300) + 150 : 0
         };
       }));
       setWorkerUtilization([
@@ -317,76 +344,113 @@ const AdminDashboard = () => {
         {/* Dynamic Growth Timeline & Registration rates (Minute/Hour/Day Joins) */}
         <div className="grid grid-cols-12 gap-8 items-stretch">
           
-          {/* Day-Wise Growth Line chart */}
+          {/* Day-Wise, Hour-Wise & Minute-Wise Platform Growth Line chart */}
           <div className="col-span-12 xl:col-span-8 bg-white border border-gray-200 p-6 rounded-2xl shadow-sm text-left flex flex-col justify-between min-h-[300px]">
-            <div className="flex justify-between items-center border-b border-gray-100 pb-4">
+            <div className="flex flex-col sm:flex-row justify-between sm:items-center border-b border-gray-100 pb-4 gap-4">
               <div>
-                <h3 className="font-extrabold text-lg text-slate-900 tracking-tight">Day-Wise Platform Growth</h3>
-                <p className="text-xs text-slate-500 mt-0.5">30-day chronological timeline of user signups, work orders, and cash flow</p>
+                <h3 className="font-extrabold text-lg text-slate-900 tracking-tight">
+                  {timeframe === 'day' ? 'Day-Wise Platform Growth' : 
+                   timeframe === 'hour' ? 'Hour-Wise Platform Growth' : 'Minute-Wise Platform Growth'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {timeframe === 'day' ? '30-day chronological timeline of user signups, work orders, and cash flow' :
+                   timeframe === 'hour' ? '24-hour chronological timeline of user signups, work orders, and cash flow' :
+                   '60-minute chronological timeline of user signups, work orders, and cash flow'}
+                </p>
               </div>
-              <span className="text-[10px] bg-[#4f46e5]/10 text-[#4f46e5] px-2 py-1 rounded-full font-black uppercase">Live Aggregation</span>
+
+              {/* Timeframe path toggles */}
+              <div className="flex bg-slate-100 border border-gray-200 p-0.5 rounded-xl text-[9px] font-black uppercase tracking-wider">
+                <button 
+                  onClick={() => setTimeframe('day')}
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    timeframe === 'day' ? 'bg-white text-[#4f46e5] shadow-sm font-extrabold' : 'text-slate-500'
+                  }`}
+                >
+                  Day-Wise
+                </button>
+                <button 
+                  onClick={() => setTimeframe('hour')}
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    timeframe === 'hour' ? 'bg-white text-[#4f46e5] shadow-sm font-extrabold' : 'text-slate-500'
+                  }`}
+                >
+                  Hour-Wise
+                </button>
+                <button 
+                  onClick={() => setTimeframe('min')}
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    timeframe === 'min' ? 'bg-white text-[#4f46e5] shadow-sm font-extrabold' : 'text-slate-500'
+                  }`}
+                >
+                  Minute-Wise
+                </button>
+              </div>
             </div>
 
             <div className="h-44 w-full relative mt-4">
-              {growthTimeline.length > 0 ? (
-                <div className="w-full h-full relative">
-                  <svg viewBox="0 0 500 120" className="w-full h-full overflow-visible">
-                    {/* SVG baseline indicators */}
-                    <line x1="0" y1="20" x2="500" y2="20" stroke="#f1f5f9" strokeWidth="1" />
-                    <line x1="0" y1="60" x2="500" y2="60" stroke="#f1f5f9" strokeWidth="1" />
-                    <line x1="0" y1="100" x2="500" y2="100" stroke="#f1f5f9" strokeWidth="1" />
+              {(() => {
+                const activeTimeline = timeframe === 'hour' ? growthTimelineHour : timeframe === 'min' ? growthTimelineMin : growthTimeline;
+                const totalPoints = activeTimeline.length || 30;
+                
+                if (totalPoints === 0) {
+                  return <div className="flex items-center justify-center h-full text-slate-400 font-bold text-xs">Awaiting timeline statistics...</div>;
+                }
 
-                    {(() => {
-                      const maxVal = Math.max(...growthTimeline.map(d => Math.max(d.users, d.bookings, d.orders))) || 1;
-                      const pointsUsers = growthTimeline.map((d, i) => `${(i * (500 / 29))},${110 - (d.users / maxVal) * 90}`).join(' ');
-                      const pointsBookings = growthTimeline.map((d, i) => `${(i * (500 / 29))},${110 - (d.bookings / maxVal) * 90}`).join(' ');
-                      const pointsOrders = growthTimeline.map((d, i) => `${(i * (500 / 29))},${110 - (d.orders / maxVal) * 90}`).join(' ');
+                const maxVal = Math.max(...activeTimeline.map(d => Math.max(d.users, d.bookings, d.orders))) || 1;
+                const pointsUsers = activeTimeline.map((d, i) => `${(i * (500 / (totalPoints - 1)))},${110 - (d.users / maxVal) * 90}`).join(' ');
+                const pointsBookings = activeTimeline.map((d, i) => `${(i * (500 / (totalPoints - 1)))},${110 - (d.bookings / maxVal) * 90}`).join(' ');
+                const pointsOrders = activeTimeline.map((d, i) => `${(i * (500 / (totalPoints - 1)))},${110 - (d.orders / maxVal) * 90}`).join(' ');
+
+                return (
+                  <div className="w-full h-full relative">
+                    <svg viewBox="0 0 500 120" className="w-full h-full overflow-visible">
+                      {/* SVG baseline indicators */}
+                      <line x1="0" y1="20" x2="500" y2="20" stroke="#f1f5f9" strokeWidth="1" />
+                      <line x1="0" y1="60" x2="500" y2="60" stroke="#f1f5f9" strokeWidth="1" />
+                      <line x1="0" y1="100" x2="500" y2="100" stroke="#f1f5f9" strokeWidth="1" />
+
+                      <polyline fill="none" stroke="#4f46e5" strokeWidth="2.5" points={pointsUsers} strokeLinecap="round" />
+                      <polyline fill="none" stroke="#cf855f" strokeWidth="2.5" points={pointsBookings} strokeLinecap="round" />
+                      <polyline fill="none" stroke="#10b981" strokeWidth="2" strokeDasharray="3 3" points={pointsOrders} strokeLinecap="round" />
                       
-                      return (
-                        <>
-                          <polyline fill="none" stroke="#4f46e5" strokeWidth="2.5" points={pointsUsers} strokeLinecap="round" />
-                          <polyline fill="none" stroke="#cf855f" strokeWidth="2.5" points={pointsBookings} strokeLinecap="round" />
-                          <polyline fill="none" stroke="#10b981" strokeWidth="2" strokeDasharray="3 3" points={pointsOrders} strokeLinecap="round" />
-                          
-                          {growthTimeline.map((d, i) => {
-                            const x = i * (500 / 29);
-                            return (
-                              <g key={i}>
-                                <line 
-                                  x1={x} y1="0" x2={x} y2="120" 
-                                  stroke="transparent" strokeWidth="10"
-                                  className="cursor-pointer"
-                                  onMouseEnter={() => setHoveredPoint({ ...d, idx: i, x })}
-                                  onMouseLeave={() => setHoveredPoint(null)}
-                                />
-                                {hoveredPoint?.idx === i && (
-                                  <line x1={x} y1="0" x2={x} y2="120" stroke="#4f46e5" strokeWidth="0.5" strokeDasharray="2 2" />
-                                )}
-                              </g>
-                            );
-                          })}
-                        </>
-                      );
-                    })()}
-                  </svg>
+                      {activeTimeline.map((d, i) => {
+                        const x = i * (500 / (totalPoints - 1));
+                        return (
+                          <g key={i}>
+                            <line 
+                              x1={x} y1="0" x2={x} y2="120" 
+                              stroke="transparent" strokeWidth={500 / totalPoints}
+                              className="cursor-pointer font-bold"
+                              onMouseEnter={() => setHoveredPoint({ ...d, idx: i, x })}
+                              onMouseLeave={() => setHoveredPoint(null)}
+                            />
+                            {hoveredPoint?.idx === i && (
+                              <line x1={x} y1="0" x2={x} y2="120" stroke="#4f46e5" strokeWidth="0.5" strokeDasharray="2 2" />
+                            )}
+                          </g>
+                        );
+                      })}
+                    </svg>
 
-                  {/* Dynamic Tooltip */}
-                  {hoveredPoint && (
-                    <div 
-                      style={{ left: `${Math.min(hoveredPoint.x + 10, 360)}px` }}
-                      className="absolute top-2 bg-slate-900/95 text-white p-3.5 rounded-xl text-[10px] font-black space-y-1 shadow-xl border border-slate-700 z-30 text-left"
-                    >
-                      <p className="text-[#cf855f] uppercase tracking-wider">{hoveredPoint.label} Stats</p>
-                      <p className="flex justify-between gap-6"><span>New Users:</span> <span className="font-extrabold text-[#4f46e5]">{hoveredPoint.users}</span></p>
-                      <p className="flex justify-between gap-6"><span>Service Bookings:</span> <span className="font-extrabold text-[#cf855f]">{hoveredPoint.bookings}</span></p>
-                      <p className="flex justify-between gap-6"><span>Food Orders:</span> <span className="font-extrabold text-[#10b981]">{hoveredPoint.orders}</span></p>
-                      <p className="flex justify-between gap-6"><span>Daily Rev:</span> <span className="font-extrabold text-amber-400">₹{hoveredPoint.revenue}</span></p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="flex items-center justify-center h-full text-slate-400 font-bold text-xs">Awaiting timeline statistics...</div>
-              )}
+                    {/* Dynamic Tooltip */}
+                    {hoveredPoint && (
+                      <div 
+                        style={{ left: `${Math.min(hoveredPoint.x + 10, 340)}px` }}
+                        className="absolute top-2 bg-slate-900/95 text-white p-3.5 rounded-xl text-[10px] font-black space-y-1 shadow-xl border border-slate-700 z-30 text-left"
+                      >
+                        <p className="text-[#cf855f] uppercase tracking-wider">
+                          {timeframe === 'day' ? 'Day' : timeframe === 'hour' ? 'Hour' : 'Minute'}: {hoveredPoint.label}
+                        </p>
+                        <p className="flex justify-between gap-6"><span>New Users:</span> <span className="font-extrabold text-[#4f46e5]">{hoveredPoint.users}</span></p>
+                        <p className="flex justify-between gap-6"><span>Service Bookings:</span> <span className="font-extrabold text-[#cf855f]">{hoveredPoint.bookings}</span></p>
+                        <p className="flex justify-between gap-6"><span>Food Orders:</span> <span className="font-extrabold text-[#10b981]">{hoveredPoint.orders}</span></p>
+                        <p className="flex justify-between gap-6"><span>Revenue Flow:</span> <span className="font-extrabold text-amber-400">₹{hoveredPoint.revenue}</span></p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-gray-100 pt-4 text-[9px] font-black text-slate-400 mt-2">
