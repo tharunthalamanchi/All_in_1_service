@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 const Footer = () => {
   return (
     <footer className="bg-gray-900 text-white pt-16 pb-8 px-6">
@@ -10,24 +12,24 @@ const Footer = () => {
         </div>
         <div>
           <h4 className="font-semibold text-lg mb-4">Services</h4>
-          <ul className="space-y-3 text-gray-400">
-            <li><a href="#" className="hover:text-primary-400 transition-colors">Home Repairs</a></li>
-            <li><a href="#" className="hover:text-primary-400 transition-colors">Cleaning</a></li>
-            <li><a href="#" className="hover:text-primary-400 transition-colors">Food Delivery</a></li>
-            <li><a href="#" className="hover:text-primary-400 transition-colors">Grocery Run</a></li>
+          <ul className="space-y-3 text-gray-400 font-medium">
+            <li><Link to="/services" className="hover:text-primary-400 transition-colors">Home Repairs</Link></li>
+            <li><Link to="/services" className="hover:text-primary-400 transition-colors">Cleaning</Link></li>
+            <li><Link to="/food" className="hover:text-primary-400 transition-colors">Food Delivery</Link></li>
+            <li><Link to="/services" className="hover:text-primary-400 transition-colors">Grocery Run</Link></li>
           </ul>
         </div>
         <div>
           <h4 className="font-semibold text-lg mb-4">Company</h4>
-          <ul className="space-y-3 text-gray-400">
-            <li><a href="#" className="hover:text-primary-400 transition-colors">About Us</a></li>
-            <li><a href="#" className="hover:text-primary-400 transition-colors">Become a Worker</a></li>
-            <li><a href="#" className="hover:text-primary-400 transition-colors">Partner Restaurant</a></li>
-            <li><a href="#" className="hover:text-primary-400 transition-colors">Contact</a></li>
+          <ul className="space-y-3 text-gray-400 font-medium">
+            <li><Link to="/how-it-works" className="hover:text-primary-400 transition-colors">About Us</Link></li>
+            <li><Link to="/worker-register" className="hover:text-primary-400 transition-colors">Become a Worker</Link></li>
+            <li><Link to="/register" className="hover:text-primary-400 transition-colors">Partner Restaurant</Link></li>
+            <li><Link to="/how-it-works" className="hover:text-primary-400 transition-colors">Contact</Link></li>
           </ul>
         </div>
       </div>
-      <div className="max-w-7xl mx-auto mt-8 text-center text-gray-500 text-sm">
+      <div className="max-w-7xl mx-auto mt-8 text-center text-gray-500 text-sm font-bold">
         &copy; {new Date().getFullYear()} QuickFix Inc. All rights reserved.
       </div>
     </footer>
