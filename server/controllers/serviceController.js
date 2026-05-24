@@ -41,6 +41,56 @@ const createServiceBooking = async (req, res) => {
   try {
     const { workerId, serviceType, description, scheduledAt, address } = req.body;
     
+    if (!scheduledAt) {
+      return res.status(400).json({ message: 'Scheduled date and time are required.' });
+    }
+
+    const bookingDate = new Date(scheduledAt);
+    
+    // Calculate boundaries for the scheduled day
+    const startOfDay = new Date(bookingDate);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(bookingDate);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    // Calculate boundaries for the scheduled calendar month
+    const startOfMonth = new Date(bookingDate.getFullYear(), bookingDate.getMonth(), 1);
+    const endOfMonth = new Date(bookingDate.getFullYear(), bookingDate.getMonth() + 1, 0, 23, 59, 59, 999);
+
+    // 1. Customer cannot book the same worker twice in a single day
+    const duplicateBooking = await ServiceBooking.findOne({
+      user: req.user._id,
+      worker: workerId,
+      scheduledAt: { $gte: startOfDay, $lte: endOfDay },
+      status: { $ne: 'Cancelled' }
+    });
+
+    if (duplicateBooking) {
+      return res.status(400).json({ message: 'You have already booked this worker today. Please choose another worker.' });
+    }
+
+    // 2. Worker has a limit of 3 works per day
+    const dailyBookingsCount = await ServiceBooking.countDocuments({
+      worker: workerId,
+      scheduledAt: { $gte: startOfDay, $lte: endOfDay },
+      status: { $ne: 'Cancelled' }
+    });
+
+    if (dailyBookingsCount >= 3) {
+      return res.status(400).json({ message: 'The services for this worker today is over, please choose another worker.' });
+    }
+
+    // 3. Worker has a limit of 15 works per month
+    const monthlyBookingsCount = await ServiceBooking.countDocuments({
+      worker: workerId,
+      scheduledAt: { $gte: startOfMonth, $lte: endOfMonth },
+      status: { $ne: 'Cancelled' }
+    });
+
+    if (monthlyBookingsCount >= 15) {
+      return res.status(400).json({ message: 'This worker has reached their limit of 15 works for this month. Please choose another worker.' });
+    }
+
     // Generate a 4-digit OTP for job completion
     const otp = Math.floor(1000 + Math.random() * 9000).toString();
 
