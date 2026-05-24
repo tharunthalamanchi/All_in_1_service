@@ -439,8 +439,8 @@ const AdminDashboard = () => {
                         style={{ left: `${Math.min(hoveredPoint.x + 10, 340)}px` }}
                         className="absolute top-2 bg-slate-900/95 text-white p-3.5 rounded-xl text-[10px] font-black space-y-1 shadow-xl border border-slate-700 z-30 text-left"
                       >
-                        <p className="text-[#cf855f] uppercase tracking-wider">
-                          {timeframe === 'day' ? 'Day' : timeframe === 'hour' ? 'Hour' : 'Minute'}: {hoveredPoint.label}
+                        <p className="text-[#cf855f] uppercase tracking-wider font-extrabold text-[9px]">
+                          {hoveredPoint.date}
                         </p>
                         <p className="flex justify-between gap-6"><span>New Users:</span> <span className="font-extrabold text-[#4f46e5]">{hoveredPoint.users}</span></p>
                         <p className="flex justify-between gap-6"><span>Service Bookings:</span> <span className="font-extrabold text-[#cf855f]">{hoveredPoint.bookings}</span></p>

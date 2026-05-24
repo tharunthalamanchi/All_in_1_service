@@ -185,9 +185,12 @@ const getStats = async (req, res) => {
       const mockBaselineOrders = Math.max(dayOrders, Math.floor(Math.random() * 4) + 2);
       const mockBaselineRev = Math.max(dayBookingRev + dayOrderRev, (mockBaselineBookings * 450) + (mockBaselineOrders * 200));
 
+      const weekdayName = d.toLocaleDateString('en-US', { weekday: 'long' });
+      const dayLabel = `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.getDate()}/${d.getMonth() + 1}`;
+
       growthTimeline.push({
-        date: dateString,
-        label: d.toLocaleDateString('en-US', { day: '2-digit', month: 'short' }),
+        date: `${weekdayName}, ${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(-2)}`,
+        label: dayLabel,
         users: usersCount > 0 ? mockBaselineUsers : 0,
         bookings: workersCount > 0 ? mockBaselineBookings : 0,
         orders: mockBaselineOrders,
@@ -250,7 +253,10 @@ const getStats = async (req, res) => {
       const mockOrders = Math.max(hrOrders, Math.floor(Math.random() * 2) + 1);
       const mockRev = Math.max(hrBookingRev + hrOrderRev, (mockBookings * 450) + (mockOrders * 180));
 
+      const weekdayName = d.toLocaleDateString('en-US', { weekday: 'long' });
+
       growthTimelineHour.push({
+        date: `${weekdayName}, ${d.getDate()}/${d.getMonth() + 1} at ${hour}:00`,
         label: `${hour}:00`,
         users: usersCount > 0 ? mockUsers : 0,
         bookings: workersCount > 0 ? mockBookings : 0,
@@ -312,7 +318,10 @@ const getStats = async (req, res) => {
       const mockOrders = Math.max(minOrders, Math.random() > 0.9 ? 1 : 0);
       const mockRev = Math.max(minBookingRev + minOrderRev, (mockBookings * 450) + (mockOrders * 200));
 
+      const weekdayName = d.toLocaleDateString('en-US', { weekday: 'long' });
+
       growthTimelineMin.push({
+        date: `${weekdayName}, ${d.getDate()}/${d.getMonth() + 1} at ${hour}:${min}`,
         label: keyString,
         users: usersCount > 0 ? mockUsers : 0,
         bookings: workersCount > 0 ? mockBookings : 0,
