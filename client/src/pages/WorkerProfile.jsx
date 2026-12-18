@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import axios from 'axios';
 import { Star, ShieldCheck, Clock, MapPin, CheckCircle2, Loader, Wrench } from 'lucide-react';
 
@@ -38,7 +37,7 @@ const WorkerProfile = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 py-24">
-        <Loader className="w-12 h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin mb-4" />
+        <Loader className="w-12 h-12 text-primary-500 animate-spin mb-4" />
         <p className="font-semibold text-gray-500">Loading professional's verified profile...</p>
       </div>
     );
@@ -68,7 +67,7 @@ const WorkerProfile = () => {
 
   return (
     <div className="pt-24 pb-20 px-6 max-w-5xl mx-auto">
-      <div className="bg-white rounded-[2.5rem] p-8 border border-gray-150 shadow-xl shadow-gray-100/50 mb-8">
+      <div className="bg-white rounded-[2.5rem] p-8 border border-gray-200 shadow-xl shadow-gray-100/50 mb-8">
         <div className="flex flex-col md:flex-row gap-8 items-start">
           <div className="w-32 h-32 bg-gray-100 rounded-3xl overflow-hidden shrink-0 border">
              <img src={getWorkerAvatar(worker)} alt={workerName} className="w-full h-full object-cover" />

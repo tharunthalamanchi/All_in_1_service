@@ -1,34 +1,61 @@
 const User = require('../models/User');
 const Worker = require('../models/Worker');
+const DeliveryBoy = require('../models/DeliveryBoy');
 const OtpVerification = require('../models/OtpVerification');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { generateToken, generateRefreshToken } = require('../utils/generateToken');
 
-// @desc    Register new user
+const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+
+const formatUserResponse = (user) => ({
+  _id: user._id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone,
+  role: user.role,
+  avatar: user.avatar || '',
+  addresses: user.addresses || [],
+  updateHistory: user.updateHistory || []
+});
+
+// @desc    Register new user (customer or delivery partner)
 // @route   POST /api/auth/register
 // @access  Public
 const registerUser = async (req, res) => {
   try {
-    const { name, email, phone, password, role, address, lat, lng } = req.body;
+    const { name, email, phone, password, role, address, lat, lng, vehicle, licenseNumber } = req.body;
 
     if (!name || !email || !phone || !password) {
       return res.status(400).json({ message: 'Please add all required fields' });
     }
 
+    const requestedRole = role || 'user';
+    if (requestedRole === 'worker') {
+      return res.status(400).json({ message: 'Workers must register through the Worker KYC Registration form.' });
+    }
+    if (!['user', 'delivery'].includes(requestedRole)) {
+      return res.status(400).json({ message: 'Invalid role selected for registration.' });
+    }
+
     // Password strength check
-    const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-    if (!strongPasswordRegex.test(password)) {
-      return res.status(400).json({ 
-        message: 'Password must be at least 8 characters long, contain at least one uppercase letter, one lowercase letter, one number, and one special character.' 
+    if (!STRONG_PASSWORD_REGEX.test(password)) {
+      return res.status(400).json({
+        message: 'Password must be at least 8 characters long, contain at least one uppercase letter, one lowercase letter, one number, and one special character.'
       });
     }
 
-    // Check if user exists
-    const userExists = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPhone = String(phone).trim();
 
+    // Check if user exists
+    const userExists = await User.findOne({ $or: [{ email: normalizedEmail }, { phone: normalizedPhone }] });
     if (userExists) {
-      return res.status(400).json({ message: 'User already exists' });
+      return res.status(400).json({ message: 'An account with this email or phone already exists' });
+    }
+
+    if (requestedRole === 'delivery' && (!vehicle || !licenseNumber || !String(licenseNumber).trim())) {
+      return res.status(400).json({ message: 'Vehicle type and driving license number are required for delivery partners.' });
     }
 
     // Hash password
@@ -37,33 +64,38 @@ const registerUser = async (req, res) => {
 
     // Create user
     const user = await User.create({
-      name,
-      email,
-      phone,
+      name: name.trim(),
+      email: normalizedEmail,
+      phone: normalizedPhone,
       password: hashedPassword,
-      role: role || 'user',
+      role: requestedRole,
       addresses: address ? [{ label: 'Home', street: address, lat: Number(lat) || 0, lng: Number(lng) || 0 }] : []
     });
 
-    if (user) {
-      const accessToken = generateToken(user._id);
-      const refreshToken = generateRefreshToken(user._id);
-      
-      // Save refresh token in DB
-      user.refreshToken = refreshToken;
-      await user.save();
-
-      res.status(201).json({
-        _id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        accessToken,
-        refreshToken
-      });
-    } else {
-      res.status(400).json({ message: 'Invalid user data' });
+    if (requestedRole === 'delivery') {
+      try {
+        await DeliveryBoy.create({
+          user: user._id,
+          vehicle,
+          licenseNumber: String(licenseNumber).trim().toUpperCase()
+        });
+      } catch (profileErr) {
+        await User.findByIdAndDelete(user._id);
+        return res.status(400).json({ message: profileErr.message });
+      }
     }
+
+    const accessToken = generateToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+
+    user.refreshToken = refreshToken;
+    await user.save();
+
+    res.status(201).json({
+      ...formatUserResponse(user),
+      accessToken,
+      refreshToken
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -74,9 +106,13 @@ const registerUser = async (req, res) => {
 // @access  Public
 const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    const user = await User.findOne({ email });
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Please provide both email and password' });
+    }
+
+    const user = await User.findOne({ email: String(email).trim().toLowerCase() });
 
     if (user && (await bcrypt.compare(password, user.password))) {
       const accessToken = generateToken(user._id);
@@ -86,10 +122,7 @@ const loginUser = async (req, res) => {
       await user.save();
 
       res.json({
-        _id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
+        ...formatUserResponse(user),
         accessToken,
         refreshToken
       });
@@ -107,7 +140,7 @@ const loginUser = async (req, res) => {
 const logoutUser = async (req, res) => {
   try {
     const { refreshToken } = req.body;
-    
+
     if (refreshToken) {
       const user = await User.findOne({ refreshToken });
       if (user) {
@@ -115,7 +148,7 @@ const logoutUser = async (req, res) => {
         await user.save();
       }
     }
-    
+
     res.status(200).json({ message: 'Logged out successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -240,8 +273,8 @@ const registerWorker = async (req, res) => {
     // Password strength check
     const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
     if (!strongPasswordRegex.test(password)) {
-      return res.status(400).json({ 
-        message: 'Password must be at least 8 characters long, contain at least one uppercase letter, one lowercase letter, one number, and one special character.' 
+      return res.status(400).json({
+        message: 'Password must be at least 8 characters long, contain at least one uppercase letter, one lowercase letter, one number, and one special character.'
       });
     }
 
@@ -255,14 +288,21 @@ const registerWorker = async (req, res) => {
       return res.status(400).json({ message: 'Invalid PAN number format (e.g. ABCDE1234F)' });
     }
 
+    const parsedRate = Number(hourlyRate);
+    if (!Number.isFinite(parsedRate) || parsedRate < 100) {
+      return res.status(400).json({ message: 'Hourly rate must be at least ₹100' });
+    }
+
     // Check if email already registered
-    const userExists = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPhone = String(phone).trim();
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ message: 'An account with this email already exists' });
     }
 
     // Check if phone already registered
-    const phoneExists = await User.findOne({ phone });
+    const phoneExists = await User.findOne({ phone: normalizedPhone });
     if (phoneExists) {
       return res.status(400).json({ message: 'An account with this phone number already exists' });
     }
@@ -273,29 +313,31 @@ const registerWorker = async (req, res) => {
 
     // Create User account with worker role
     const user = await User.create({
-      name,
-      email,
-      phone,
+      name: name.trim(),
+      email: normalizedEmail,
+      phone: normalizedPhone,
       password: hashedPassword,
       role: 'worker'
     });
 
-    if (!user) {
-      return res.status(400).json({ message: 'Invalid worker data' });
-    }
-
     // Create linked Worker profile with uploaded photos
-    const worker = await Worker.create({
-      user: user._id,
-      aadhaarName: aadhaarName.trim(),
-      panNumber: panNumber.toUpperCase().trim(),
-      profession,
-      hourlyRate: Number(hourlyRate),
-      termsAccepted: true,
-      termsAcceptedAt: new Date(),
-      aadhaarPhoto: aadhaarPhoto || '',
-      panPhoto: panPhoto || ''
-    });
+    let worker;
+    try {
+      worker = await Worker.create({
+        user: user._id,
+        aadhaarName: aadhaarName.trim(),
+        panNumber: panNumber.toUpperCase().trim(),
+        profession,
+        hourlyRate: parsedRate,
+        termsAccepted: true,
+        termsAcceptedAt: new Date(),
+        aadhaarPhoto: aadhaarPhoto || '',
+        panPhoto: panPhoto || ''
+      });
+    } catch (workerErr) {
+      await User.findByIdAndDelete(user._id);
+      return res.status(400).json({ message: workerErr.message });
+    }
 
     // Generate tokens
     const accessToken = generateToken(user._id);
@@ -306,11 +348,7 @@ const registerWorker = async (req, res) => {
     await user.save();
 
     res.status(201).json({
-      _id: user.id,
-      name: user.name,
-      email: user.email,
-      phone: user.phone,
-      role: user.role,
+      ...formatUserResponse(user),
       workerId: worker._id,
       profession: worker.profession,
       accessToken,
@@ -332,11 +370,11 @@ const updateProfile = async (req, res) => {
     }
 
     const { name, phone, address, lat, lng, profession, hourlyRate, avatar } = req.body;
-    
+
     // Track update history on User
     const userUpdates = [];
     const fieldsToTrack = { name, phone };
-    
+
     for (const [key, value] of Object.entries(fieldsToTrack)) {
       if (value !== undefined && value !== user[key]) {
         userUpdates.push({
@@ -445,12 +483,12 @@ const getProfile = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
-    
+
     let workerDetails = null;
     if (user.role === 'worker') {
       workerDetails = await Worker.findOne({ user: user._id });
     }
-    
+
     res.json({
       success: true,
       user,

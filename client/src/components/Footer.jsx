@@ -12,24 +12,24 @@ const Footer = () => {
         </div>
         <div>
           <h4 className="font-semibold text-lg mb-4">Services</h4>
-          <ul className="space-y-3 text-gray-400 font-medium">
+          <ul className="space-y-3 text-gray-400">
             <li><Link to="/services" className="hover:text-primary-400 transition-colors">Home Repairs</Link></li>
             <li><Link to="/services" className="hover:text-primary-400 transition-colors">Cleaning</Link></li>
             <li><Link to="/food" className="hover:text-primary-400 transition-colors">Food Delivery</Link></li>
-            <li><Link to="/services" className="hover:text-primary-400 transition-colors">Grocery Run</Link></li>
+            <li><Link to="/how-it-works" className="hover:text-primary-400 transition-colors">How it Works</Link></li>
           </ul>
         </div>
         <div>
           <h4 className="font-semibold text-lg mb-4">Company</h4>
-          <ul className="space-y-3 text-gray-400 font-medium">
-            <li><Link to="/how-it-works" className="hover:text-primary-400 transition-colors">About Us</Link></li>
+          <ul className="space-y-3 text-gray-400">
+            <li><Link to="/how-it-works" className="hover:text-primary-400 transition-colors">About QuickFix</Link></li>
             <li><Link to="/worker-register" className="hover:text-primary-400 transition-colors">Become a Worker</Link></li>
-            <li><Link to="/register" className="hover:text-primary-400 transition-colors">Partner Restaurant</Link></li>
-            <li><Link to="/how-it-works" className="hover:text-primary-400 transition-colors">Contact</Link></li>
+            <li><Link to="/register" className="hover:text-primary-400 transition-colors">Delivery Partner</Link></li>
+            <li><Link to="/login" className="hover:text-primary-400 transition-colors">Sign In</Link></li>
           </ul>
         </div>
       </div>
-      <div className="max-w-7xl mx-auto mt-8 text-center text-gray-500 text-sm font-bold">
+      <div className="max-w-7xl mx-auto mt-8 text-center text-gray-500 text-sm">
         &copy; {new Date().getFullYear()} QuickFix Inc. All rights reserved.
       </div>
     </footer>

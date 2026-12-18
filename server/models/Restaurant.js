@@ -14,6 +14,8 @@ const restaurantSchema = new mongoose.Schema({
     lng: { type: Number, required: true }
   },
   rating: { type: Number, default: 0 },
+  numReviews: { type: Number, default: 0 },
+  isVeg: { type: Boolean, default: false },
   isOpen: { type: Boolean, default: true },
   openingHours: { type: String, default: '10:00-22:00' },
   deliveryRadius: { type: Number, default: 5 }, // in km

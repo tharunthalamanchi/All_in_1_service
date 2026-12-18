@@ -51,11 +51,12 @@ const BookingForm = () => {
         serviceType: worker?.profession || 'General',
         description: formData.description,
         scheduledAt,
+        estimatedHours: Number(formData.estimatedHours) || 1,
         address: {
           street: address,
-          city: 'Bengaluru',
-          lat: 12.9716,
-          lng: 77.5946
+          city: worker?.location?.city || user?.addresses?.[0]?.city || 'Bengaluru',
+          lat: user?.addresses?.[0]?.lat || 12.9716,
+          lng: user?.addresses?.[0]?.lng || 77.5946
         }
       });
 
@@ -94,6 +95,7 @@ const BookingForm = () => {
               <input 
                 type="date" 
                 required 
+                min={new Date().toISOString().split('T')[0]}
                 disabled={loading}
                 className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none disabled:opacity-60 text-sm font-medium" 
                 onChange={e => setFormData({...formData, date: e.target.value})} 

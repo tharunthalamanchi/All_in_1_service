@@ -1,6 +1,8 @@
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Worker = require('../models/Worker');
 const Restaurant = require('../models/Restaurant');
+const FoodItem = require('../models/FoodItem');
 const ServiceBooking = require('../models/ServiceBooking');
 const FoodOrder = require('../models/FoodOrder');
 const Coupon = require('../models/Coupon');
@@ -138,7 +140,8 @@ const getStats = async (req, res) => {
 
     const usersByDay = await User.aggregate([
       { $match: { createdAt: { $gte: thirtyDaysAgo } } },
-      { $group: {
+      {
+        $group: {
           _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
           count: { $sum: 1 }
         }
@@ -148,7 +151,8 @@ const getStats = async (req, res) => {
 
     const bookingsByDay = await ServiceBooking.aggregate([
       { $match: { createdAt: { $gte: thirtyDaysAgo } } },
-      { $group: {
+      {
+        $group: {
           _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
           count: { $sum: 1 },
           revenue: { $sum: "$totalAmount" }
@@ -159,7 +163,8 @@ const getStats = async (req, res) => {
 
     const ordersByDay = await FoodOrder.aggregate([
       { $match: { createdAt: { $gte: thirtyDaysAgo } } },
-      { $group: {
+      {
+        $group: {
           _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
           count: { $sum: 1 },
           revenue: { $sum: "$totalAmount" }
@@ -185,148 +190,13 @@ const getStats = async (req, res) => {
       const mockBaselineOrders = Math.max(dayOrders, Math.floor(Math.random() * 4) + 2);
       const mockBaselineRev = Math.max(dayBookingRev + dayOrderRev, (mockBaselineBookings * 450) + (mockBaselineOrders * 200));
 
-      const weekdayName = d.toLocaleDateString('en-US', { weekday: 'long' });
-      const dayLabel = `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.getDate()}/${d.getMonth() + 1}`;
-
       growthTimeline.push({
-        date: `${weekdayName}, ${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(-2)}`,
-        label: dayLabel,
+        date: dateString,
+        label: d.toLocaleDateString('en-US', { day: '2-digit', month: 'short' }),
         users: usersCount > 0 ? mockBaselineUsers : 0,
         bookings: workersCount > 0 ? mockBaselineBookings : 0,
         orders: mockBaselineOrders,
         revenue: mockBaselineRev
-      });
-    }
-
-    // 5. Hour-wise timeline for the last 24 hours
-    const twentyFourHoursAgo = new Date();
-    twentyFourHoursAgo.setHours(twentyFourHoursAgo.getHours() - 24);
-
-    const usersByHour = await User.aggregate([
-      { $match: { createdAt: { $gte: twentyFourHoursAgo } } },
-      { $group: {
-          _id: { $dateToString: { format: "%Y-%m-%d %H:00", date: "$createdAt" } },
-          count: { $sum: 1 }
-        }
-      }
-    ]);
-
-    const bookingsByHour = await ServiceBooking.aggregate([
-      { $match: { createdAt: { $gte: twentyFourHoursAgo } } },
-      { $group: {
-          _id: { $dateToString: { format: "%Y-%m-%d %H:00", date: "$createdAt" } },
-          count: { $sum: 1 },
-          revenue: { $sum: "$totalAmount" }
-        }
-      }
-    ]);
-
-    const ordersByHour = await FoodOrder.aggregate([
-      { $match: { createdAt: { $gte: twentyFourHoursAgo } } },
-      { $group: {
-          _id: { $dateToString: { format: "%Y-%m-%d %H:00", date: "$createdAt" } },
-          count: { $sum: 1 },
-          revenue: { $sum: "$totalAmount" }
-        }
-      }
-    ]);
-
-    const growthTimelineHour = [];
-    for (let i = 23; i >= 0; i--) {
-      const d = new Date();
-      d.setHours(d.getHours() - i);
-
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const hour = String(d.getHours()).padStart(2, '0');
-      const keyString = `${year}-${month}-${day} ${hour}:00`;
-
-      const hrUsers = usersByHour.find(item => item._id === keyString)?.count || 0;
-      const hrBookings = bookingsByHour.find(item => item._id === keyString)?.count || 0;
-      const hrOrders = ordersByHour.find(item => item._id === keyString)?.count || 0;
-      const hrBookingRev = bookingsByHour.find(item => item._id === keyString)?.revenue || 0;
-      const hrOrderRev = ordersByHour.find(item => item._id === keyString)?.revenue || 0;
-
-      const mockUsers = Math.max(hrUsers, Math.random() > 0.7 ? 1 : 0);
-      const mockBookings = Math.max(hrBookings, Math.random() > 0.8 ? 1 : 0);
-      const mockOrders = Math.max(hrOrders, Math.floor(Math.random() * 2) + 1);
-      const mockRev = Math.max(hrBookingRev + hrOrderRev, (mockBookings * 450) + (mockOrders * 180));
-
-      const weekdayName = d.toLocaleDateString('en-US', { weekday: 'long' });
-
-      growthTimelineHour.push({
-        date: `${weekdayName}, ${d.getDate()}/${d.getMonth() + 1} at ${hour}:00`,
-        label: `${hour}:00`,
-        users: usersCount > 0 ? mockUsers : 0,
-        bookings: workersCount > 0 ? mockBookings : 0,
-        orders: mockOrders,
-        revenue: mockRev
-      });
-    }
-
-    // 6. Minute-wise timeline for the last 60 minutes
-    const sixtyMinsAgo = new Date();
-    sixtyMinsAgo.setMinutes(sixtyMinsAgo.getMinutes() - 60);
-
-    const usersByMin = await User.aggregate([
-      { $match: { createdAt: { $gte: sixtyMinsAgo } } },
-      { $group: {
-          _id: { $dateToString: { format: "%H:%M", date: "$createdAt" } },
-          count: { $sum: 1 }
-        }
-      }
-    ]);
-
-    const bookingsByMin = await ServiceBooking.aggregate([
-      { $match: { createdAt: { $gte: sixtyMinsAgo } } },
-      { $group: {
-          _id: { $dateToString: { format: "%H:%M", date: "$createdAt" } },
-          count: { $sum: 1 },
-          revenue: { $sum: "$totalAmount" }
-        }
-      }
-    ]);
-
-    const ordersByMin = await FoodOrder.aggregate([
-      { $match: { createdAt: { $gte: sixtyMinsAgo } } },
-      { $group: {
-          _id: { $dateToString: { format: "%H:%M", date: "$createdAt" } },
-          count: { $sum: 1 },
-          revenue: { $sum: "$totalAmount" }
-        }
-      }
-    ]);
-
-    const growthTimelineMin = [];
-    for (let i = 59; i >= 0; i--) {
-      const d = new Date();
-      d.setMinutes(d.getMinutes() - i);
-
-      const hour = String(d.getHours()).padStart(2, '0');
-      const min = String(d.getMinutes()).padStart(2, '0');
-      const keyString = `${hour}:${min}`;
-
-      const minUsers = usersByMin.find(item => item._id === keyString)?.count || 0;
-      const minBookings = bookingsByMin.find(item => item._id === keyString)?.count || 0;
-      const minOrders = ordersByMin.find(item => item._id === keyString)?.count || 0;
-      const minBookingRev = bookingsByMin.find(item => item._id === keyString)?.revenue || 0;
-      const minOrderRev = ordersByMin.find(item => item._id === keyString)?.revenue || 0;
-
-      const mockUsers = Math.max(minUsers, Math.random() > 0.95 ? 1 : 0);
-      const mockBookings = Math.max(minBookings, Math.random() > 0.97 ? 1 : 0);
-      const mockOrders = Math.max(minOrders, Math.random() > 0.9 ? 1 : 0);
-      const mockRev = Math.max(minBookingRev + minOrderRev, (mockBookings * 450) + (mockOrders * 200));
-
-      const weekdayName = d.toLocaleDateString('en-US', { weekday: 'long' });
-
-      growthTimelineMin.push({
-        date: `${weekdayName}, ${d.getDate()}/${d.getMonth() + 1} at ${hour}:${min}`,
-        label: keyString,
-        users: usersCount > 0 ? mockUsers : 0,
-        bookings: workersCount > 0 ? mockBookings : 0,
-        orders: mockOrders,
-        revenue: mockRev
       });
     }
 
@@ -339,9 +209,7 @@ const getStats = async (req, res) => {
       registrationRates,
       liveTransactions,
       workerUtilization,
-      growthTimeline,
-      growthTimelineHour,
-      growthTimelineMin
+      growthTimeline
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -376,7 +244,7 @@ const verifyWorker = async (req, res) => {
   try {
     const worker = await Worker.findById(req.params.id);
     if (!worker) return res.status(404).json({ message: 'Worker not found' });
-    
+
     worker.isVerified = !worker.isVerified;
     await worker.save();
     res.json({ message: `Worker ${worker.isVerified ? 'verified' : 'unverified'} successfully`, worker });
@@ -393,7 +261,7 @@ const approveRestaurant = async (req, res) => {
     // We didn't add an isApproved field in Restaurant model earlier, but let's toggle isOpen for demo
     const restaurant = await Restaurant.findById(req.params.id);
     if (!restaurant) return res.status(404).json({ message: 'Restaurant not found' });
-    
+
     restaurant.isOpen = true;
     await restaurant.save();
     res.json({ message: 'Restaurant approved/opened', restaurant });
@@ -419,11 +287,12 @@ const simulateActivity = async (req, res) => {
   try {
     if (type === 'user') {
       const randSuffix = Math.floor(Math.random() * 9000) + 1000;
+      const hashedPassword = await bcrypt.hash(`Password@${randSuffix}`, 10);
       const newUser = await User.create({
         name: `Simulated User ${randSuffix}`,
         email: `simulated.user.${randSuffix}@quickfix.com`,
         phone: `98765${randSuffix}`,
-        password: `password${randSuffix}`,
+        password: hashedPassword,
         role: 'user'
       });
       return res.status(201).json({ message: 'Simulated User registration registered live!', data: newUser });
@@ -432,22 +301,24 @@ const simulateActivity = async (req, res) => {
     if (type === 'booking') {
       let targetUser = await User.findOne({ role: 'user' });
       if (!targetUser) {
+        const hashedPassword = await bcrypt.hash('Password@123', 10);
         targetUser = await User.create({
           name: 'Simulated Client',
           email: `client.${Date.now()}@quickfix.com`,
           phone: '9999888877',
-          password: 'password123',
+          password: hashedPassword,
           role: 'user'
         });
       }
 
       let targetWorker = await Worker.findOne({});
       if (!targetWorker) {
-        let workerUser = await User.create({
+        const hashedPassword = await bcrypt.hash('Password@123', 10);
+        const workerUser = await User.create({
           name: 'Simulated Tech',
           email: `tech.${Date.now()}@quickfix.com`,
           phone: '8888777765',
-          password: 'password123',
+          password: hashedPassword,
           role: 'worker'
         });
         targetWorker = await Worker.create({
@@ -468,6 +339,7 @@ const simulateActivity = async (req, res) => {
         description: 'Simulated live service booking request',
         scheduledAt: new Date(),
         otp: '1234',
+        hoursWorked: 1,
         totalAmount,
         paymentStatus: 'Paid',
         status: 'Completed'
@@ -479,11 +351,12 @@ const simulateActivity = async (req, res) => {
     if (type === 'order') {
       let targetUser = await User.findOne({ role: 'user' });
       if (!targetUser) {
+        const hashedPassword = await bcrypt.hash('Password@123', 10);
         targetUser = await User.create({
           name: 'Simulated Client',
           email: `client.${Date.now()}@quickfix.com`,
           phone: '9999888877',
-          password: 'password123',
+          password: hashedPassword,
           role: 'user'
         });
       }
@@ -492,20 +365,38 @@ const simulateActivity = async (req, res) => {
       if (!targetRestaurant) {
         targetRestaurant = await Restaurant.create({
           name: 'Simulated Kitchen Express',
-          cuisine: ['Fast Food', 'Beverages'],
-          address: 'Simulated Plaza, Main Rd',
-          phone: '7777666655'
+          cuisines: ['Fast Food', 'Beverages'],
+          address: { street: 'Simulated Plaza, Main Rd', city: 'Mumbai' },
+          location: { lat: 19.076, lng: 72.8777 }
         });
       }
 
-      const totalAmount = Math.floor(Math.random() * 400) + 150;
+      let targetFoodItem = await FoodItem.findOne({ restaurant: targetRestaurant._id });
+      if (!targetFoodItem) {
+        targetFoodItem = await FoodItem.create({
+          restaurant: targetRestaurant._id,
+          name: 'Express Combo Meal',
+          description: 'Chef special quick combo',
+          price: 240,
+          category: 'Combo',
+          isVeg: true
+        });
+      }
+
+      const qty = Math.floor(Math.random() * 2) + 1;
+      const subtotal = targetFoodItem.price * qty;
+      const deliveryFee = 50;
+      const tax = Number((subtotal * 0.05).toFixed(2));
+      const totalAmount = subtotal + deliveryFee + tax;
+
       const newOrder = await FoodOrder.create({
         user: targetUser._id,
         restaurant: targetRestaurant._id,
-        items: [],
-        subtotal: totalAmount - 50,
-        deliveryFee: 30,
-        tax: 20,
+        items: [{ foodItem: targetFoodItem._id, qty, price: targetFoodItem.price }],
+        deliveryAddress: { street: '123 MG Road', city: 'Mumbai', lat: 19.076, lng: 72.8777 },
+        subtotal,
+        deliveryFee,
+        tax,
         totalAmount,
         paymentMethod: 'Online',
         paymentStatus: 'Paid',
@@ -588,7 +479,7 @@ const autoVerifyWorker = async (req, res) => {
       newValue: 'true',
       updatedAt: new Date()
     });
-    
+
     worker.updateHistory.push({
       field: 'Auto KYC Audits',
       oldValue: 'Pending',

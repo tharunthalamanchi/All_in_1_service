@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import {
   User, Mail, Lock, Phone, Wrench, ArrowRight, Briefcase,
   IndianRupee, CreditCard, FileText, Eye, EyeOff, ShieldCheck,
   AlertTriangle, CheckCircle2, ChevronRight, BadgeCheck, ClipboardList
 } from 'lucide-react';
 import axios from 'axios';
+import { setCredentials } from '../redux/authSlice';
 
 const PROFESSIONS = [
   'Plumber', 'Electrician', 'Welder', 'Carpenter',
@@ -87,6 +89,7 @@ const WorkerRegisterPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -111,8 +114,9 @@ const WorkerRegisterPage = () => {
       setError('Passwords do not match.');
       return;
     }
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    if (!strongPasswordRegex.test(formData.password)) {
+      setError('Password must be 8+ chars with uppercase, lowercase, number, and special character (@$!%*?&).');
       return;
     }
     const panRegex = /^[A-Za-z]{5}[0-9]{4}[A-Za-z]{1}$/;
@@ -159,8 +163,12 @@ const WorkerRegisterPage = () => {
         aadhaarPhoto,
         panPhoto
       });
-      localStorage.setItem('token', res.data.accessToken);
-      localStorage.setItem('user', JSON.stringify(res.data));
+      const { accessToken, refreshToken, ...userPayload } = res.data;
+      dispatch(setCredentials({
+        user: userPayload,
+        token: accessToken,
+        refreshToken
+      }));
       navigate('/worker');
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed. Please try again.');
@@ -429,11 +437,11 @@ const WorkerRegisterPage = () => {
                       type={showPassword ? 'text' : 'password'}
                       name="password"
                       required
-                      minLength={6}
+                      minLength={8}
                       value={formData.password}
                       onChange={handleChange}
                       className="w-full pl-12 pr-12 py-3.5 rounded-2xl bg-gray-50 border border-gray-200 focus:bg-white focus:ring-2 focus:ring-secondary-500 focus:border-transparent outline-none transition-all"
-                      placeholder="Min. 6 characters"
+                      placeholder="Min. 8 chars (A-Z, a-z, 0-9, @$!%*?&)"
                     />
                     <Lock className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
                     <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-4 text-gray-400 hover:text-gray-600">

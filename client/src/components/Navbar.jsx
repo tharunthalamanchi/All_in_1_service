@@ -1,15 +1,22 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
+import axios from 'axios';
 import { logout } from '../redux/authSlice';
-import { motion } from 'framer-motion';
-import { Wrench, ChefHat, UserCircle, LogOut, LayoutDashboard } from 'lucide-react';
+import { Wrench, LogOut, LayoutDashboard } from 'lucide-react';
 
 const Navbar = () => {
-  const { user } = useSelector((state) => state.auth);
+  const { user, refreshToken } = useSelector((state) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      if (refreshToken) {
+        await axios.post('/api/auth/logout', { refreshToken });
+      }
+    } catch {
+      // Clear local session regardless of server logout response
+    }
     dispatch(logout());
     navigate('/');
   };
@@ -36,7 +43,7 @@ const Navbar = () => {
           </div>
           <span className="font-display font-bold text-2xl tracking-tight text-gray-900">Quick<span className="text-primary-600">Fix</span></span>
         </Link>
-        
+
         <div className="hidden md:flex gap-8 items-center font-medium text-gray-600">
           <Link to="/services" className="hover:text-primary-600 transition-colors">Home Services</Link>
           <Link to="/food" className="hover:text-primary-600 transition-colors">Food Delivery</Link>
@@ -50,17 +57,17 @@ const Navbar = () => {
                 <LayoutDashboard className="w-5 h-5" />
                 <span className="hidden sm:inline">Dashboard</span>
               </Link>
-              
-              <div className="flex items-center gap-2 bg-gray-50 border border-gray-150 py-1.5 pl-2 pr-3 rounded-full shadow-sm">
+
+              <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 py-1.5 pl-2 pr-3 rounded-full shadow-sm">
                 <div className="w-8 h-8 bg-primary-100 text-primary-700 rounded-full flex items-center justify-center font-bold text-sm">
                   {getInitials()}
                 </div>
                 <span className="text-sm font-semibold text-gray-700 max-w-[100px] truncate hidden sm:inline">{user.name}</span>
               </div>
 
-              <button 
-                onClick={handleLogout} 
-                className="flex items-center gap-1.5 font-semibold text-red-600 hover:text-red-700 transition-colors border border-red-200/50 hover:bg-red-50/50 px-3.5 py-1.8 rounded-full text-sm active:scale-95 cursor-pointer"
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-1.5 font-semibold text-red-600 hover:text-red-700 transition-colors border border-red-200/50 hover:bg-red-50/50 px-3.5 py-1.5 rounded-full text-sm active:scale-95 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Logout</span>

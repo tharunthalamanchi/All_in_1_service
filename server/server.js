@@ -1,8 +1,8 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const connectDB = require('./config/db');
 const http = require('http');
+const connectDB = require('./config/db');
 const initSocket = require('./socket');
 
 const app = express();
@@ -12,11 +12,11 @@ const PORT = process.env.PORT || 5000;
 // Initialize Socket.io
 initSocket(server);
 
-// Connect to Database
-connectDB();
-
 // Middleware
-app.use(cors());
+app.use(cors({
+  origin: process.env.CLIENT_URL ? [process.env.CLIENT_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'] : '*',
+  credentials: true
+}));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
@@ -33,7 +33,18 @@ app.get('/', (req, res) => {
   res.send('QuickFix API is running...');
 });
 
-// Setup server to listen
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(err.status || 500).json({ message: err.message || 'Internal Server Error' });
 });
+
+// Connect to Database, then start listening
+const startServer = async () => {
+  await connectDB();
+  server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+};
+
+startServer();

@@ -21,11 +21,13 @@ const LoginPage = () => {
     setLoading(true);
     try {
       const response = await axios.post('/api/auth/login', { email, password });
-      const { _id, name, email: userEmail, role, accessToken } = response.data;
+      const { accessToken, refreshToken, ...userPayload } = response.data;
+      const role = userPayload.role;
       
       dispatch(setCredentials({
-        user: { _id, name, email: userEmail, role },
-        token: accessToken
+        user: userPayload,
+        token: accessToken,
+        refreshToken
       }));
       setLoading(false);
       

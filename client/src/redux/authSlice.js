@@ -1,17 +1,28 @@
 import { createSlice } from '@reduxjs/toolkit';
 import axios from 'axios';
 
-// Initialize defaults from localStorage if available
+const readStoredUser = () => {
+  try {
+    const raw = localStorage.getItem('user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    localStorage.removeItem('user');
+    return null;
+  }
+};
+
 const token = localStorage.getItem('token');
-const user = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null;
+const refreshToken = localStorage.getItem('refreshToken');
+const user = readStoredUser();
 
 if (token) {
   axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 }
 
 const initialState = {
-  user: user,
-  token: token,
+  user,
+  token,
+  refreshToken,
   loading: false,
   error: null,
 };
@@ -21,19 +32,31 @@ const authSlice = createSlice({
   initialState,
   reducers: {
     setCredentials: (state, action) => {
-      const { user, token } = action.payload;
-      state.user = user;
-      state.token = token;
+      const { user: nextUser, token: nextToken, refreshToken: nextRefreshToken } = action.payload;
+      state.user = nextUser;
+      state.token = nextToken;
+      if (nextRefreshToken !== undefined) {
+        state.refreshToken = nextRefreshToken;
+        if (nextRefreshToken) {
+          localStorage.setItem('refreshToken', nextRefreshToken);
+        } else {
+          localStorage.removeItem('refreshToken');
+        }
+      }
       state.error = null;
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(user));
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      if (nextToken) {
+        localStorage.setItem('token', nextToken);
+        axios.defaults.headers.common['Authorization'] = `Bearer ${nextToken}`;
+      }
+      localStorage.setItem('user', JSON.stringify(nextUser));
     },
     logout: (state) => {
       state.user = null;
       state.token = null;
+      state.refreshToken = null;
       state.error = null;
       localStorage.removeItem('token');
+      localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
       delete axios.defaults.headers.common['Authorization'];
     },

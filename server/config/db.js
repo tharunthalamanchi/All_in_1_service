@@ -1,34 +1,57 @@
+const fs = require('fs');
+const path = require('path');
 const mongoose = require('mongoose');
-const User = require('../models/User');
-const bcrypt = require('bcryptjs');
+const seedDefaultData = require('../utils/seedDefaultData');
+
+let memoryServer = null;
 
 const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(process.env.MONGO_URI);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
+  const configuredUri = process.env.MONGO_URI;
 
-    // Auto-seed a default admin user if none exists in the database
-    const adminExists = await User.findOne({ role: 'admin' });
-    if (!adminExists) {
-      const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash('AdminPassword123!', salt);
-
-      await User.create({
-        name: 'QuickFix Admin Manager',
-        email: 'admin@quickfix.com',
-        phone: '9999999999',
-        password: hashedPassword,
-        role: 'admin'
+  if (configuredUri) {
+    try {
+      const conn = await mongoose.connect(configuredUri, {
+        serverSelectionTimeoutMS: 4000
       });
-      console.log('--------------------------------------------------');
-      console.log('[QuickFix Database Seeding]');
-      console.log('Default Admin Account Created Live!');
-      console.log('Email: admin@quickfix.com');
-      console.log('Password: AdminPassword123!');
-      console.log('--------------------------------------------------');
+      console.log(`MongoDB Connected: ${conn.connection.host}`);
+      await seedDefaultData();
+      return conn;
+    } catch (error) {
+      console.warn(`Configured MONGO_URI unavailable (${error.message}). Trying local MongoDB...`);
     }
-  } catch (error) {
-    console.error(`Error: ${error.message}`);
+  }
+
+  try {
+    const conn = await mongoose.connect('mongodb://127.0.0.1:27017/quickfix', {
+      serverSelectionTimeoutMS: 2000
+    });
+    console.log(`Local MongoDB Connected: ${conn.connection.host}`);
+    await seedDefaultData();
+    return conn;
+  } catch (localError) {
+    console.warn(`Local MongoDB unavailable (${localError.message}). Starting embedded MongoDB...`);
+  }
+
+  try {
+    const { MongoMemoryServer } = require('mongodb-memory-server');
+    const dbPath = path.join(__dirname, '..', '.mongodb-data');
+    fs.mkdirSync(dbPath, { recursive: true });
+
+    memoryServer = await MongoMemoryServer.create({
+      binary: { version: '7.0.14' },
+      instance: {
+        dbName: 'quickfix',
+        dbPath,
+        storageEngine: 'wiredTiger'
+      }
+    });
+    const memUri = memoryServer.getUri();
+    const conn = await mongoose.connect(memUri);
+    console.log(`Embedded MongoDB Connected: ${memUri}`);
+    await seedDefaultData();
+    return conn;
+  } catch (memError) {
+    console.error(`Failed to connect to any MongoDB instance: ${memError.message}`);
     process.exit(1);
   }
 };

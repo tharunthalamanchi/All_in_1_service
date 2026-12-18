@@ -4,15 +4,10 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { Star, MapPin, ShieldCheck, Loader } from 'lucide-react';
 
-const mockWorkers = [
-  { _id: '1', user: { name: 'Raj Kumar' }, profession: 'Plumber', rating: 4.8, numReviews: 124, hourlyRate: 400, location: { city: 'Mumbai' }, isVerified: true },
-  { _id: '2', user: { name: 'Anita Sharma' }, profession: 'Electrician', rating: 4.9, numReviews: 89, hourlyRate: 450, location: { city: 'Mumbai' }, isVerified: true },
-  { _id: '3', user: { name: 'Vikram Singh' }, profession: 'Carpenter', rating: 4.6, numReviews: 56, hourlyRate: 350, location: { city: 'Delhi' }, isVerified: false },
-];
-
 const ServicesPage = () => {
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [filter, setFilter] = useState('All');
 
   const getWorkerAvatar = (worker) => {
@@ -23,26 +18,27 @@ const ServicesPage = () => {
     return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`;
   };
 
-  const professions = ['All', 'Plumber', 'Electrician', 'Carpenter', 'Painter', 'Cleaner', 'AC Technician', 'Mason', 'Gardener'];
+  const professions = ['All', 'Plumber', 'Electrician', 'Welder', 'Carpenter', 'Painter', 'Cleaner', 'AC Technician', 'Mason', 'Gardener'];
 
   useEffect(() => {
+    let cancelled = false;
     const fetchWorkers = async () => {
-      setLoading(true);
       try {
         const res = await axios.get('/api/workers');
-        if (res.data && res.data.length > 0) {
-          setWorkers(res.data);
-        } else {
-          setWorkers(mockWorkers);
+        if (!cancelled) {
+          setWorkers(Array.isArray(res.data) ? res.data : []);
         }
       } catch (err) {
         console.error('Error fetching workers:', err);
-        setWorkers(mockWorkers); // Fallback to mock data
+        if (!cancelled) {
+          setError('Unable to load professionals right now. Please try again shortly.');
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchWorkers();
+    return () => { cancelled = true; };
   }, []);
 
   const filteredWorkers = filter === 'All' ? workers : workers.filter(w => w.profession === filter);
@@ -68,10 +64,21 @@ const ServicesPage = () => {
         </div>
       </div>
 
+      {error && (
+        <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 text-sm font-semibold rounded-2xl">
+          {error}
+        </div>
+      )}
+
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-          <Loader className="w-10 h-10 border-4 border-primary-500 border-t-transparent rounded-full animate-spin mb-4" />
+          <Loader className="w-10 h-10 text-primary-500 animate-spin mb-4" />
           <p className="font-semibold text-gray-500">Finding professional workers nearby...</p>
+        </div>
+      ) : filteredWorkers.length === 0 ? (
+        <div className="bg-white rounded-3xl p-12 border border-gray-100 text-center text-gray-500 shadow-sm">
+          <p className="font-bold text-lg text-gray-800 mb-1">No professionals found for &ldquo;{filter}&rdquo;</p>
+          <p className="text-sm">Try selecting another category or check back soon.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
