@@ -32,7 +32,6 @@ const WorkerDashboard = () => {
         setWorkerProfile(profileRes.data.worker);
       }
     } catch (err) {
-      console.error('Error loading worker jobs:', err);
       setError(err.response?.data?.message || 'Could not retrieve booking jobs. Please check connection.');
     }
   }, [isAuthorized]);
@@ -53,7 +52,6 @@ const WorkerDashboard = () => {
         }
       } catch (err) {
         if (!cancelled) {
-          console.error('Error loading worker jobs:', err);
           setError(err.response?.data?.message || 'Could not retrieve booking jobs. Please check connection.');
         }
       } finally {

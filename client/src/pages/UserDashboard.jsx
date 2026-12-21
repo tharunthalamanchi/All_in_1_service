@@ -52,8 +52,7 @@ const UserDashboard = () => {
         setOrders(Array.isArray(ordersResponse.data) ? ordersResponse.data : []);
       } catch (err) {
         if (!cancelled) {
-          console.error('Error fetching dashboard data:', err);
-          setError('Could not retrieve active orders/bookings. Please check your connection.');
+          setError(err.response?.data?.message || 'Could not retrieve active orders/bookings. Please check your connection.');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -77,7 +76,9 @@ const UserDashboard = () => {
           setUpdateHistoryList(res.data.worker.updateHistory || []);
         }
       } catch (err) {
-        console.error('Error loading worker profile:', err);
+        if (!cancelled) {
+          setError(err.response?.data?.message || 'Failed to load worker profile.');
+        }
       }
     };
     fetchWorkerProfile();
@@ -147,15 +148,13 @@ const UserDashboard = () => {
           } else {
             setEditAddress(`Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`);
           }
-        } catch (err) {
-          console.error(err);
+        } catch {
           setEditAddress(`Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`);
         } finally {
           setIsLocating(false);
         }
       },
       (err) => {
-        console.error(err);
         alert(`Location access denied or failed: ${err.message}`);
         setIsLocating(false);
       },
@@ -181,7 +180,6 @@ const UserDashboard = () => {
       setEditMode(false);
       alert('Profile details & avatar updated successfully!');
     } catch (err) {
-      console.error(err);
       setError(err.response?.data?.message || 'Failed to update profile.');
     }
   };

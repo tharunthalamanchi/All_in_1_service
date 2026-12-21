@@ -26,7 +26,7 @@ const BookingForm = () => {
         const response = await axios.get(`/api/workers/${workerId}`);
         setWorker(response.data);
       } catch (err) {
-        console.error('Failed to load worker details', err);
+        setError(err.response?.data?.message || 'Failed to load worker details.');
       }
     };
     fetchWorker();

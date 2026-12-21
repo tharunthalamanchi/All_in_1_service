@@ -39,7 +39,6 @@ const RestaurantMenu = () => {
           setMenu(Array.isArray(menuRes.data) ? menuRes.data : []);
         }
       } catch (err) {
-        console.error('Error loading menu:', err);
         if (!cancelled) {
           setError(err.response?.data?.message || 'Failed to load restaurant menu.');
         }

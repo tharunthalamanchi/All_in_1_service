@@ -66,15 +66,13 @@ const RegisterPage = () => {
           } else {
             setAddress(`Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`);
           }
-        } catch (err) {
-          console.error(err);
+        } catch {
           setAddress(`Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}`);
         } finally {
           setIsLocating(false);
         }
       },
       (err) => {
-        console.error(err);
         alert(`Location access denied or failed: ${err.message}`);
         setIsLocating(false);
       },

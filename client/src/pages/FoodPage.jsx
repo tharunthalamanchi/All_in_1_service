@@ -21,9 +21,8 @@ const FoodPage = () => {
           setRestaurants(Array.isArray(res.data) ? res.data : []);
         }
       } catch (err) {
-        console.error('Error fetching restaurants:', err);
         if (!cancelled) {
-          setError('Unable to load restaurants right now. Please try again.');
+          setError(err.response?.data?.message || 'Unable to load restaurants right now. Please try again.');
         }
       } finally {
         if (!cancelled) setLoading(false);

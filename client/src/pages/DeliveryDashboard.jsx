@@ -183,8 +183,8 @@ const DeliveryDashboard = () => {
       socket.emit('update_location', { roomId: activeOrder._id, lat, lng });
       try {
         await axios.put('/api/delivery/location', { lat, lng });
-      } catch (err) {
-        console.error('Failed to persist driver location:', err);
+      } catch {
+        // Location persistence is best-effort while socket updates continue
       }
     };
 

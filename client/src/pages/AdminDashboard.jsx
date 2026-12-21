@@ -68,7 +68,6 @@ const AdminDashboard = () => {
       const statsRes = await axios.get('/api/admin/stats');
       applyStatsPayload(statsRes.data);
     } catch (err) {
-      console.error('Error fetching admin live stats:', err);
       setError(err.response?.data?.message || 'Failed to load live admin stats.');
     }
   }, [isAuthorized]);
@@ -84,7 +83,6 @@ const AdminDashboard = () => {
         }
       } catch (err) {
         if (!cancelled) {
-          console.error('Error fetching admin live stats:', err);
           setError(err.response?.data?.message || 'Failed to load live admin stats.');
         }
       } finally {

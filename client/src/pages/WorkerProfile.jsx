@@ -25,8 +25,7 @@ const WorkerProfile = () => {
         const res = await axios.get(`/api/workers/${id}`);
         setWorker(res.data);
       } catch (err) {
-        console.error('Error loading worker profile:', err);
-        setError('Failed to load professional profile details.');
+        setError(err.response?.data?.message || 'Failed to load professional profile details.');
       } finally {
         setLoading(false);
       }

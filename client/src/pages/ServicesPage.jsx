@@ -29,9 +29,8 @@ const ServicesPage = () => {
           setWorkers(Array.isArray(res.data) ? res.data : []);
         }
       } catch (err) {
-        console.error('Error fetching workers:', err);
         if (!cancelled) {
-          setError('Unable to load professionals right now. Please try again shortly.');
+          setError(err.response?.data?.message || 'Unable to load professionals right now. Please try again shortly.');
         }
       } finally {
         if (!cancelled) setLoading(false);
