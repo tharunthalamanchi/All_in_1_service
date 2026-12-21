@@ -1,2 +1,30 @@
+# Dependencies
+node_modules/
 
-.env*
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Build & test output
+dist/
+dist-ssr/
+coverage/
+*.local
+
+# Embedded MongoDB local cache
+.mongodb-data/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / Editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
