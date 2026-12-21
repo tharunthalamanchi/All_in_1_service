@@ -7,16 +7,23 @@ let memoryServer = null;
 
 const connectDB = async () => {
   const configuredUri = process.env.MONGO_URI;
+  const allowFallback = process.env.ALLOW_MEMORY_DB_FALLBACK === 'true';
 
   if (configuredUri) {
     try {
       const conn = await mongoose.connect(configuredUri, {
-        serverSelectionTimeoutMS: 4000
+        serverSelectionTimeoutMS: 15000
       });
-      console.log(`MongoDB Connected: ${conn.connection.host}`);
-      await seedDefaultData();
+      console.log(`MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`);
+      if (process.env.SEED_ON_START === 'true') {
+        await seedDefaultData();
+      }
       return conn;
     } catch (error) {
+      if (!allowFallback) {
+        console.error(`MongoDB Atlas connection failed: ${error.message}`);
+        process.exit(1);
+      }
       console.warn(`Configured MONGO_URI unavailable (${error.message}). Trying local MongoDB...`);
     }
   }
@@ -25,7 +32,7 @@ const connectDB = async () => {
     const conn = await mongoose.connect('mongodb://127.0.0.1:27017/quickfix', {
       serverSelectionTimeoutMS: 2000
     });
-    console.log(`Local MongoDB Connected: ${conn.connection.host}`);
+    console.log(`Local MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`);
     await seedDefaultData();
     return conn;
   } catch (localError) {
@@ -46,8 +53,8 @@ const connectDB = async () => {
       }
     });
     const memUri = memoryServer.getUri();
-    const conn = await mongoose.connect(memUri);
-    console.log(`Embedded MongoDB Connected: ${memUri}`);
+    const conn = await mongoose.connect(memUri, { dbName: 'quickfix' });
+    console.log(`Embedded MongoDB Connected: ${memUri}quickfix`);
     await seedDefaultData();
     return conn;
   } catch (memError) {
