@@ -1,16 +1,19 @@
-# React + Vite
+# QuickFix Client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend single-page application for **QuickFix**, built with React 19, Vite, Tailwind CSS, Redux Toolkit, Framer Motion, and Socket.IO Client.
 
-Currently, two official plugins are available:
+## Responsibilities
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Customer Experience**: Browse verified home-service workers, book time slots, browse restaurant menus, manage cart & coupons, checkout, and track orders in real time.
+- **Worker & Delivery Portals**: Dedicated dashboards for accepting jobs/deliveries, advancing workflow statuses, broadcasting live GPS coordinates, and verifying 4-digit completion OTPs.
+- **Admin Operations**: Platform telemetry, registration velocity meters, payment ledger, worker utilization caps, and KYC approval workflows.
 
-## React Compiler
+## Scripts
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+npm run dev      # Start Vite dev server (proxies /api to http://localhost:5000)
+npm run build    # Production bundle output to dist/
+npm run lint     # Run ESLint across src/
+```
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+See the root [README.md](../README.md) for full architecture, environment variables, and end-to-end setup instructions.
