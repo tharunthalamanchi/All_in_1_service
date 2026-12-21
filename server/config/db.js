@@ -15,7 +15,7 @@ const connectDB = async () => {
         serverSelectionTimeoutMS: 15000
       });
       console.log(`MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`);
-      if (process.env.SEED_ON_START === 'true') {
+      if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
         await seedDefaultData();
       }
       return conn;

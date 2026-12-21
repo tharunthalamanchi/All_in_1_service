@@ -9,12 +9,16 @@ const Coupon = require('../models/Coupon');
 
 const seedDefaultData = async () => {
   try {
-    const [userCount, restaurantCount] = await Promise.all([
-      User.countDocuments(),
-      Restaurant.countDocuments()
+    const [hasCustomer, hasAdmin, hasDriver, restaurantCount, hasQuick50, hasSave20] = await Promise.all([
+      User.exists({ email: 'customer@quickfix.com' }),
+      User.exists({ email: 'admin@quickfix.com' }),
+      User.exists({ email: 'driver@quickfix.com' }),
+      Restaurant.countDocuments(),
+      Coupon.exists({ code: 'QUICK50' }),
+      Coupon.exists({ code: 'SAVE20' })
     ]);
 
-    if (userCount > 0 && restaurantCount > 0) {
+    if (hasCustomer && hasAdmin && hasDriver && restaurantCount > 0 && hasQuick50 && hasSave20) {
       return;
     }
 
@@ -298,28 +302,28 @@ const seedDefaultData = async () => {
       }
     }
 
-    const couponCount = await Coupon.countDocuments();
-    if (couponCount === 0) {
-      const nextYear = new Date();
-      nextYear.setFullYear(nextYear.getFullYear() + 1);
-      await Coupon.create([
-        {
-          code: 'QUICK50',
-          type: 'flat',
-          value: 50,
-          minOrder: 200,
-          applicableTo: 'both',
-          expiresAt: nextYear
-        },
-        {
-          code: 'SAVE20',
-          type: 'percent',
-          value: 20,
-          minOrder: 300,
-          applicableTo: 'food',
-          expiresAt: nextYear
-        }
-      ]);
+    const nextYear = new Date();
+    nextYear.setFullYear(nextYear.getFullYear() + 1);
+    const defaultCoupons = [
+      {
+        code: 'QUICK50',
+        type: 'flat',
+        value: 50,
+        minOrder: 200,
+        applicableTo: 'both',
+        expiresAt: nextYear
+      },
+      {
+        code: 'SAVE20',
+        type: 'percent',
+        value: 20,
+        minOrder: 300,
+        applicableTo: 'food',
+        expiresAt: nextYear
+      }
+    ];
+    for (const c of defaultCoupons) {
+      await Coupon.updateOne({ code: c.code }, { $setOnInsert: c }, { upsert: true });
     }
 
     console.log('QuickFix initial database seeding complete.');

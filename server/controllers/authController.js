@@ -200,10 +200,7 @@ const sendOtp = async (req, res) => {
       { upsert: true, new: true }
     );
 
-    console.log(`[QuickFix OTP Service] Generated OTP for ${phone}: ${otp}`);
-
-    // In a real application, we would call an SMS gateway (e.g., Twilio).
-    // For local evaluation, we send it back in the response body so the UI can capture and display it.
+    // In a real application, call an SMS gateway (e.g., Twilio).
     res.status(200).json({
       success: true,
       message: 'OTP sent successfully',

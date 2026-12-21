@@ -3,6 +3,7 @@ const Restaurant = require('../models/Restaurant');
 const FoodItem = require('../models/FoodItem');
 const FoodOrder = require('../models/FoodOrder');
 const Coupon = require('../models/Coupon');
+const { calculateCouponDiscount, calculateOrderTotals } = require('../utils/pricing');
 
 const VALID_ORDER_STATUSES = ['Placed', 'Confirmed', 'Preparing', 'PickedUp', 'Delivered', 'Cancelled'];
 
@@ -117,24 +118,16 @@ const placeFoodOrder = async (req, res) => {
         applicableTo: { $in: ['food', 'both'] },
         expiresAt: { $gt: new Date() }
       });
-      if (!coupon) {
-        return res.status(400).json({ message: 'Invalid or expired coupon code' });
+      try {
+        discount = calculateCouponDiscount(coupon, subtotal);
+      } catch (couponErr) {
+        return res.status(couponErr.statusCode || 400).json({ message: couponErr.message });
       }
-      if (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit) {
-        return res.status(400).json({ message: 'Coupon usage limit reached' });
-      }
-      if (subtotal < (coupon.minOrder || 0)) {
-        return res.status(400).json({ message: `Minimum order of ₹${coupon.minOrder} required for this coupon` });
-      }
-      discount = coupon.type === 'percent' ? Math.round((subtotal * coupon.value) / 100) : coupon.value;
-      discount = Math.min(discount, subtotal);
       coupon.usedCount += 1;
       await coupon.save();
     }
 
-    const deliveryFee = 50;
-    const tax = Number(((subtotal - discount) * 0.05).toFixed(2));
-    const totalAmount = Number((subtotal - discount + deliveryFee + tax).toFixed(2));
+    const { deliveryFee, tax, totalAmount } = calculateOrderTotals({ subtotal, discount });
 
     const otp = Math.floor(1000 + Math.random() * 9000).toString();
 

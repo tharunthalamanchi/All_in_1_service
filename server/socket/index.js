@@ -3,18 +3,15 @@ const socketIo = require('socket.io');
 const initSocket = (server) => {
   const io = socketIo(server, {
     cors: {
-      origin: "*",
-      methods: ["GET", "POST"]
+      origin: '*',
+      methods: ['GET', 'POST']
     }
   });
 
   io.on('connection', (socket) => {
-    console.log(`New client connected: ${socket.id}`);
-
     // Join a specific room based on Order ID or Booking ID
     socket.on('join_tracking_room', (roomId) => {
       socket.join(roomId);
-      console.log(`Socket ${socket.id} joined room ${roomId}`);
     });
 
     // Delivery/Worker emits their location to the room
@@ -25,10 +22,6 @@ const initSocket = (server) => {
         lng: data.lng,
         timestamp: new Date()
       });
-    });
-
-    socket.on('disconnect', () => {
-      console.log(`Client disconnected: ${socket.id}`);
     });
   });
 };

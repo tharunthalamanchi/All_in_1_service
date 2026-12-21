@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Coupon = require('../models/Coupon');
+const { calculateCouponDiscount } = require('../utils/pricing');
 
 // @desc    Create Razorpay Order
 // @route   POST /api/payment/create-order
@@ -8,8 +9,8 @@ const Coupon = require('../models/Coupon');
 router.post('/create-order', (req, res) => {
   const { amount } = req.body || {};
   const numericAmount = Number(amount) || 0;
-  res.status(200).json({ 
-    id: `order_${Math.random().toString(36).substring(7)}`, 
+  res.status(200).json({
+    id: `order_${Math.random().toString(36).substring(7)}`,
     amount: Math.round(numericAmount * 100),
     currency: 'INR'
   });
@@ -38,21 +39,12 @@ router.post('/validate-coupon', async (req, res) => {
       expiresAt: { $gt: new Date() }
     });
 
-    if (!coupon) {
-      return res.status(404).json({ message: 'Invalid or expired coupon code' });
+    let discount;
+    try {
+      discount = calculateCouponDiscount(coupon, subtotal);
+    } catch (couponErr) {
+      return res.status(couponErr.statusCode || 400).json({ message: couponErr.message });
     }
-    if (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit) {
-      return res.status(400).json({ message: 'Coupon usage limit reached' });
-    }
-
-    const numericSubtotal = Number(subtotal) || 0;
-    if (numericSubtotal < (coupon.minOrder || 0)) {
-      return res.status(400).json({ message: `Minimum order of ₹${coupon.minOrder} required` });
-    }
-
-    const discount = coupon.type === 'percent'
-      ? Math.min(numericSubtotal, Math.round((numericSubtotal * coupon.value) / 100))
-      : Math.min(numericSubtotal, coupon.value);
 
     res.json({
       code: coupon.code,
